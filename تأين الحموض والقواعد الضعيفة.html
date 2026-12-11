@@ -1,0 +1,3071 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تأين الحموض والقواعد الضعيفة — مختبر افتراضي ثلاثي الأبعاد</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.0/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.0/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cairo@5.0.0/700.css">
+<style>
+  :root {
+    --bg-lab: #eef2f6;
+    --panel-bg: rgba(255, 255, 255, 0.95);
+    --ink: #0f172a;
+    --muted: #475569;
+    --line: #cbd5e1;
+    --primary: #0284c7;
+    --primary-dark: #0369a1;
+    --accent: #d97706;
+    --ok: #15803d;
+    --ok-bg: #dcfce7;
+    --bad: #b91c1c;
+    --bad-bg: #fee2e2;
+    --shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Cairo', 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+    background: var(--bg-lab);
+    color: var(--ink);
+  }
+
+  .app {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    direction: rtl;
+  }
+
+  .stage {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  /* الشريط العلوي: العنوان + شريط التقدم + التعليمات */
+  .top-header {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    z-index: 15;
+    background: var(--panel-bg);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 8px 14px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .brand-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .grade-pill {
+    background: #e0f2fe;
+    color: var(--primary-dark);
+    border: 1px solid #bae6fd;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .exp-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 0;
+  }
+
+  /* شريط تقدم المشاهد الخمسة */
+  .progress-steps {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .step-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    border: 1px solid var(--line);
+    background: #f8fafc;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s ease;
+  }
+  .step-pill:hover {
+    border-color: var(--primary);
+    color: var(--primary-dark);
+  }
+  .step-pill.active {
+    background: var(--primary);
+    color: #fff;
+    border-color: var(--primary);
+  }
+  .step-pill.done:not(.active) {
+    background: var(--ok-bg);
+    color: var(--ok);
+    border-color: #86efac;
+  }
+  .step-pill .dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.12);
+    font-size: 11px;
+  }
+  .step-pill.active .dot {
+    background: rgba(255, 255, 255, 0.25);
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .instruction-bar {
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    border-radius: 10px;
+    padding: 5px 11px;
+    font-size: 12.6px;
+    color: #0c4a6e;
+    line-height: 1.55;
+  }
+
+  /* لوحة القياس والتحكم يسارًا (وتتحول إلى لوحة سفلية قابلة للطي والتمرير على الهاتف) */
+  .left-panel {
+    position: absolute;
+    top: 104px;
+    left: 12px;
+    bottom: 12px;
+    width: 345px;
+    max-width: calc(100vw - 24px);
+    z-index: 14;
+    background: var(--panel-bg);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), max-height 0.3s ease;
+  }
+
+  .sheet-header {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    user-select: none;
+    flex-shrink: 0;
+  }
+  .sheet-handle-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--primary-dark);
+  }
+  .sheet-handle-bar {
+    width: 34px;
+    height: 4px;
+    border-radius: 999px;
+    background: #94a3b8;
+  }
+  .sheet-toggle-btn {
+    background: #e0f2fe;
+    color: var(--primary-dark);
+    border: 1px solid #bae6fd;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .panel-scroll-body {
+    padding: 12px 13px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .sec-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    margin: 0 0 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 4px;
+  }
+
+  /* بطاقات منطقتي المقارنة A و B */
+  .zones-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .zone-card {
+    background: #f8fafc;
+    border: 1.5px solid var(--line);
+    border-radius: 11px;
+    padding: 8px;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .zone-card.filled {
+    background: #fff;
+    border-color: #7dd3fc;
+  }
+  .zone-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .zone-badge {
+    background: #e2e8f0;
+    color: #1e293b;
+    padding: 1px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+  }
+  .zone-chem {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+    min-height: 22px;
+  }
+  .zone-ph-box {
+    margin-top: 5px;
+    background: #0f172a;
+    color: #38bdf8;
+    border-radius: 7px;
+    padding: 4px 7px;
+    font-family: monospace;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .zone-ph-box.locked {
+    color: #94a3b8;
+    font-family: 'Cairo', sans-serif;
+    font-size: 11px;
+  }
+
+  /* شريط التحكم بالتركيز */
+  .conc-box {
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 8px 10px;
+  }
+  .conc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    margin-bottom: 4px;
+  }
+  .conc-row:last-child { margin-bottom: 0; }
+  .conc-val {
+    font-family: monospace;
+    font-weight: 700;
+    background: #e0f2fe;
+    color: var(--primary-dark);
+    padding: 1px 7px;
+    border-radius: 6px;
+    direction: ltr;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+
+  /* بطاقة التوقع */
+  .pred-box {
+    background: #fffbeb;
+    border: 1.5px solid #fcd34d;
+    border-radius: 11px;
+    padding: 9px 10px;
+  }
+  .pred-q {
+    font-size: 12.8px;
+    font-weight: 700;
+    color: #92400e;
+    margin-bottom: 7px;
+  }
+  .pred-options {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .pred-opt {
+    width: 100%;
+    text-align: right;
+    background: #fff;
+    color: var(--ink);
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .pred-opt:hover { border-color: var(--primary); background: #f0f9ff; }
+  .pred-opt.selected-ok { background: var(--ok-bg); border-color: #22c55e; color: var(--ok); }
+  .pred-opt.selected-bad { background: var(--bad-bg); border-color: #ef4444; color: var(--bad); }
+
+  .feedback-inline {
+    margin-top: 7px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    font-size: 12.2px;
+    font-weight: 600;
+    display: none;
+  }
+  .feedback-inline.show { display: block; }
+  .feedback-inline.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #86efac; }
+  .feedback-inline.bad { background: var(--bad-bg); color: var(--bad); border: 1px solid #fca5a5; }
+
+  /* أزرار التحكم */
+  button.btn {
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    border: none;
+    border-radius: 9px;
+    padding: 7px 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: filter 0.15s, transform 0.1s;
+  }
+  button.btn:hover:not(:disabled) { filter: brightness(1.06); }
+  button.btn:active:not(:disabled) { transform: scale(0.98); }
+  button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-ok { background: var(--ok); color: #fff; }
+  .btn-amber { background: var(--accent); color: #fff; }
+  .btn-ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+
+  .action-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 7px;
+  }
+
+  /* قسم بناء تعبير ثابت التأين والحسابات (المشهد 3 و 5) */
+  .calc-workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .eq-banner {
+    background: #f1f5f9;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 6px 8px;
+    text-align: center;
+    direction: ltr;
+    font-weight: 700;
+    font-size: 13px;
+    color: #0f172a;
+  }
+  .eq-note {
+    font-size: 11.2px;
+    color: var(--muted);
+    text-align: center;
+    margin-top: -4px;
+  }
+
+  /* منطقة سحب البطاقات للبسط والمقام */
+  .cards-pool {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    background: #f8fafc;
+    border: 1px dashed #94a3b8;
+    border-radius: 9px;
+    padding: 7px;
+  }
+  .chem-chip {
+    direction: ltr;
+    background: #fff;
+    border: 1.5px solid var(--primary);
+    color: var(--primary-dark);
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: grab;
+    user-select: none;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.06);
+    transition: transform 0.15s, background 0.15s;
+  }
+  .chem-chip:hover { background: #e0f2fe; transform: translateY(-1px); }
+  .chem-chip.used { opacity: 0.38; pointer-events: none; }
+
+  .fraction-builder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    direction: ltr;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 10px;
+  }
+  .k-label {
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--ink);
+  }
+  .frac-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    flex: 1;
+  }
+  .frac-row {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+    justify-content: center;
+  }
+  .frac-line {
+    width: 100%;
+    height: 2px;
+    background: #0f172a;
+  }
+  .drop-slot {
+    min-width: 86px;
+    min-height: 30px;
+    border: 1.5px dashed #94a3b8;
+    border-radius: 7px;
+    background: #f8fafc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #64748b;
+    padding: 2px 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .drop-slot.drag-over {
+    border-color: var(--primary);
+    background: #e0f2fe;
+  }
+  .drop-slot.filled {
+    border-style: solid;
+    border-color: var(--primary);
+    background: #f0f9ff;
+    color: var(--primary-dark);
+  }
+  .drop-slot.slot-ok {
+    border-color: #22c55e;
+    background: var(--ok-bg);
+    color: var(--ok);
+  }
+  .drop-slot.slot-err {
+    border-color: #ef4444;
+    background: var(--bad-bg);
+    color: var(--bad);
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+  }
+
+  .num-inputs {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .input-group {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-size: 12.2px;
+  }
+  .input-group label { font-weight: 700; color: var(--ink); }
+  .input-group input {
+    width: 118px;
+    direction: ltr;
+    text-align: center;
+    font-family: monospace;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 4px 6px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+  }
+  .input-group input:focus { outline: none; border-color: var(--primary); }
+  .input-group input.inp-ok { border-color: #22c55e; background: var(--ok-bg); color: var(--ok); }
+  .input-group input.inp-err { border-color: #ef4444; background: var(--bad-bg); color: var(--bad); }
+
+  /* بطاقة جدول الثوابت Ka و Kb العائمة */
+  .constants-card {
+    position: absolute;
+    bottom: 54px;
+    right: 14px;
+    z-index: 13;
+    width: 295px;
+    background: var(--panel-bg);
+    border: 1.5px solid #cbd5e1;
+    border-radius: 14px;
+    padding: 10px 12px;
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(8px);
+    display: none;
+  }
+  .constants-card.show { display: block; }
+  .constants-card h4 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    color: var(--primary-dark);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  table.const-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    margin-bottom: 7px;
+  }
+  table.const-tbl:last-child { margin-bottom: 0; }
+  table.const-tbl th, table.const-tbl td {
+    border: 1px solid #cbd5e1;
+    padding: 4px 6px;
+    text-align: center;
+  }
+  table.const-tbl th { background: #f1f5f9; font-weight: 700; }
+
+  /* الشريط السفلي للإرشاد السريع */
+  .bottom-caption {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 11;
+    background: rgba(15, 23, 42, 0.88);
+    color: #fff;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 12.6px;
+    max-width: min(92vw, 640px);
+    text-align: center;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+    pointer-events: none;
+  }
+
+  /* النافذة المنبثقة (التغذية الراجعة والشاشة الختامية) */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.58);
+    backdrop-filter: blur(4px);
+    z-index: 40;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    max-width: 520px;
+    width: 100%;
+    padding: 20px 22px;
+    box-shadow: 0 22px 50px rgba(15, 23, 42, 0.35);
+    animation: popIn 0.25s ease-out;
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.94) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .modal-badge {
+    display: inline-block;
+    background: var(--ok-bg);
+    color: var(--ok);
+    border: 1px solid #86efac;
+    border-radius: 999px;
+    padding: 2px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .modal-card h3 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    color: var(--primary-dark);
+  }
+  .modal-body {
+    font-size: 13.5px;
+    line-height: 1.75;
+    color: var(--ink);
+  }
+  .summary-box {
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin: 10px 0;
+  }
+  .rank-line {
+    direction: ltr;
+    text-align: center;
+    font-weight: 700;
+    font-size: 14px;
+    background: #e0f2fe;
+    color: var(--primary-dark);
+    padding: 6px;
+    border-radius: 8px;
+    margin: 6px 0;
+  }
+  .replay-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .replay-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+  }
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  /* التوافق مع الشاشات الصغيرة والهواتف */
+  @media (max-width: 768px) {
+    .top-header {
+      padding: 6px 9px;
+      top: 6px;
+      left: 6px;
+      right: 6px;
+      gap: 5px;
+      border-radius: 12px;
+    }
+    .top-row {
+      gap: 6px;
+    }
+    .grade-pill {
+      font-size: 10.5px;
+      padding: 1px 8px;
+    }
+    .exp-title {
+      font-size: 13.5px;
+    }
+    .progress-steps {
+      width: 100%;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+      order: 3;
+    }
+    .progress-steps::-webkit-scrollbar {
+      display: none;
+    }
+    .step-pill {
+      flex-shrink: 0;
+      font-size: 11.2px;
+      padding: 4px 9px;
+    }
+    .top-actions .btn {
+      padding: 4px 8px;
+      font-size: 11.2px;
+    }
+    .instruction-bar {
+      font-size: 11.5px;
+      padding: 4px 8px;
+      line-height: 1.45;
+      max-height: 54px;
+      overflow-y: auto;
+    }
+
+    /* تحويل لوحة القياس والمقارنة إلى لوحة سفلية قابلة للطي والتمرير */
+    .left-panel {
+      top: auto;
+      left: 6px;
+      right: 6px;
+      bottom: 6px;
+      width: auto;
+      max-width: none;
+      max-height: 43dvh;
+      border-radius: 16px;
+      box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.18);
+    }
+    .sheet-header {
+      display: flex;
+    }
+    .left-panel.collapsed {
+      transform: translateY(calc(100% - 42px));
+    }
+    .panel-scroll-body {
+      padding: 9px 10px 14px;
+      gap: 8px;
+    }
+    .zone-card {
+      padding: 6px 7px;
+    }
+    .zone-chem {
+      font-size: 12.5px;
+      min-height: 18px;
+    }
+    .zone-ph-box {
+      font-size: 12px;
+      padding: 3px 6px;
+    }
+    input[type="range"] {
+      height: 28px;
+    }
+    button.btn, .pred-opt {
+      min-height: 38px;
+      font-size: 12.2px;
+    }
+    .drop-slot {
+      min-height: 34px;
+      min-width: 78px;
+    }
+    .chem-chip {
+      padding: 6px 10px;
+      font-size: 12.5px;
+    }
+    .input-group input {
+      width: 110px;
+      min-height: 34px;
+      font-size: 13px;
+    }
+
+    .constants-card {
+      bottom: auto;
+      top: 118px;
+      left: 10px;
+      right: 10px;
+      width: auto;
+      max-width: 340px;
+      margin: 0 auto;
+      z-index: 26;
+    }
+    .modal-card {
+      padding: 16px;
+      max-height: 86dvh;
+      overflow-y: auto;
+    }
+    .modal-card h3 {
+      font-size: 16px;
+    }
+    .modal-body {
+      font-size: 13px;
+    }
+    .bottom-caption {
+      display: none;
+    }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div class="app">
+  <!-- المشهد ثلاثي الأبعاد -->
+  <main class="stage" id="stage"></main>
+
+  <!-- الشريط العلوي: العنوان، شريط التقدم، والتعليمات -->
+  <header class="top-header">
+    <div class="top-row">
+      <div class="brand-wrap">
+        <span class="grade-pill">الصف الثاني عشر — المسار الأكاديمي</span>
+        <h1 class="exp-title">تأين الحموض والقواعد الضعيفة</h1>
+      </div>
+
+      <nav class="progress-steps" id="progressSteps" aria-label="مشاهد التجربة">
+        <button type="button" class="step-pill active" data-scene="1"><span class="dot">1</span>التأين الكلي والجزئي</button>
+        <button type="button" class="step-pill" data-scene="2"><span class="dot">2</span>مقارنة حمضين (Ka)</button>
+        <button type="button" class="step-pill" data-scene="3"><span class="dot">3</span>تعبير وحساب Ka</button>
+        <button type="button" class="step-pill" data-scene="4"><span class="dot">4</span>قاعدة قوية وضعيفة</button>
+        <button type="button" class="step-pill" data-scene="5"><span class="dot">5</span>تعبير وحساب Kb</button>
+      </nav>
+
+      <div class="top-actions">
+        <button type="button" class="btn btn-ghost" id="toggleConstBtn">📊 جدول Ka و Kb</button>
+        <button type="button" class="btn btn-amber" id="showSummaryBtn" style="display:none" disabled>🏆 الملخص</button>
+      </div>
+    </div>
+
+    <div class="instruction-bar" id="instructionBar">
+      <span id="instructionText"><b>المشهد 1:</b> اسحب عبوتي <b>HCl</b> و <b>CH₃COOH</b> من الرفّ أعلى اليمين إلى الكأسين الشفافين في منطقتي المقارنة (A و B) واضبط التركيز على <b>0.10 M</b>.</span>
+    </div>
+  </header>
+
+  <!-- لوحة القياس والتحكم يسارًا -->
+  <aside class="left-panel" id="leftPanel">
+    <div class="sheet-header" id="sheetHeader">
+      <div class="sheet-handle-wrap">
+        <span class="sheet-handle-bar"></span>
+        <span id="sheetTitleText">لوحة القياس والمقارنة</span>
+      </div>
+      <button type="button" class="sheet-toggle-btn" id="toggleSheetBtn" aria-expanded="true">إخفاء ▾</button>
+    </div>
+
+    <div class="panel-scroll-body" id="panelScrollBody">
+      <div>
+        <div class="sec-title">
+          <span>لوحة القياس والمقارنة</span>
+          <span style="font-size:11px;color:var(--muted)">25.0 °C • سوائل عديمة اللون</span>
+        </div>
+        <div class="zones-grid" id="zonesGrid">
+          <div class="zone-card" id="cardZoneA">
+            <div class="zone-head"><span>منطقة المقارنة A</span><span class="zone-badge">يسار</span></div>
+            <div class="zone-chem" id="lblZoneA">فارغة (اسحب عبوة)</div>
+            <div class="zone-ph-box locked" id="phBoxA"><span>pH:</span><span id="valPhA">مخفي قبل التوقع</span></div>
+          </div>
+          <div class="zone-card" id="cardZoneB">
+            <div class="zone-head"><span>منطقة المقارنة B</span><span class="zone-badge">يمين</span></div>
+            <div class="zone-chem" id="lblZoneB">فارغة (اسحب عبوة)</div>
+            <div class="zone-ph-box locked" id="phBoxB"><span>pH:</span><span id="valPhB">مخفي قبل التوقع</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- شريط ضبط التركيز -->
+      <div class="conc-box" id="concBox">
+        <div class="conc-row">
+          <span id="concLabelA">تركيز المحلول (A):</span>
+          <span class="conc-val" id="concValA">0.10 M</span>
+        </div>
+        <input type="range" id="sliderConcA" min="0.00" max="0.50" step="0.01" value="0.10">
+        <div class="conc-row" id="concRowB" style="margin-top:6px">
+          <span>تركيز المحلول (B):</span>
+          <span class="conc-val" id="concValB">0.10 M</span>
+        </div>
+        <input type="range" id="sliderConcB" min="0.00" max="0.50" step="0.01" value="0.10">
+      </div>
+
+      <!-- قسم التوقع والعدسة للمشاهد 1 و 2 و 4 -->
+      <div id="compareSection">
+        <div class="pred-box" id="predBox" style="display:none">
+          <div class="pred-q" id="predQuestion">أيّ الحمضين أقوى؟</div>
+          <div class="pred-options" id="predOptions"></div>
+          <div class="feedback-inline" id="predFeedback"></div>
+        </div>
+
+        <div class="action-row" style="margin-top:8px">
+          <button type="button" class="btn btn-primary" id="magnifyMeasureBtn" disabled>🔍 تفعيل العدسة والقياس</button>
+          <button type="button" class="btn btn-ghost" id="resetSceneBtn">↺ إعادة</button>
+        </div>
+      </div>
+
+      <!-- قسم بناء تعبير ثابت التأين والحسابات للمشهدين 3 و 5 -->
+      <div class="calc-workspace" id="calcSection" style="display:none">
+        <div class="pred-box" id="calcLockNotice" style="margin:0">
+          <div class="pred-q" style="margin-bottom:5px">لإظهار المعادلة وتعبير ثابت التأين، أكمل الخطوتين أولًا:</div>
+          <div id="calcStep1Status" style="font-size:12.2px;font-weight:700;color:#92400e">⬜ 1. اسحب عبوة المادة المطلوبة من الرفّ إلى الكأس</div>
+          <div id="calcStep2Status" style="font-size:12.2px;font-weight:700;color:#92400e;margin-top:3px">⬜ 2. اضبط مؤشر التركيز على 0.10 M</div>
+        </div>
+
+        <div id="calcReadyContent" style="display:none;flex-direction:column;gap:9px">
+          <div class="eq-banner" id="calcEqBanner">CH₃COOH(aq) + H₂O(l) ⇌ CH₃COO⁻(aq) + H₃O⁺(aq)</div>
+          <div class="eq-note">ملاحظة: لا يدخل الماء السائل H₂O(l) في تعبير ثابت التأين.</div>
+
+          <div class="sec-title" style="margin-bottom:2px">
+            <span>1. اسحب الصيغ الكيميائية لتكوين التعبير:</span>
+            <button type="button" class="btn btn-ghost" id="clearSlotsBtn" style="padding:2px 7px;font-size:11px">مسح</button>
+          </div>
+          <div class="cards-pool" id="cardsPool"></div>
+
+          <div class="fraction-builder">
+            <span class="k-label" id="kSymbolLabel">Ka =</span>
+            <div class="frac-col">
+              <div class="frac-row">
+                <div class="drop-slot" data-slot="num1" id="slot-num1">البسط 1</div>
+                <div class="drop-slot" data-slot="num2" id="slot-num2">البسط 2</div>
+              </div>
+              <div class="frac-line"></div>
+              <div class="frac-row">
+                <div class="drop-slot" data-slot="den1" id="slot-den1" style="min-width:130px">المقام</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec-title" style="margin-bottom:2px">
+            <span>2. أدخل النتائج الحسابية عند (0.10 M):</span>
+          </div>
+          <div class="num-inputs" id="numInputsContainer"></div>
+
+          <div class="feedback-inline" id="calcFeedback"></div>
+
+          <div class="action-row">
+            <button type="button" class="btn btn-ok" id="verifyCalcBtn">✓ تحقق من الإجابة</button>
+            <button type="button" class="btn btn-ghost" id="resetCalcBtn">↺ إعادة</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- بطاقة جدول ثوابت التأين Ka و Kb -->
+  <section class="constants-card" id="constantsCard">
+    <h4>
+      <span>جدول ثوابت التأين عند 25 °C</span>
+      <button type="button" class="btn btn-ghost" id="closeConstBtn" style="padding:1px 7px;font-size:11px">✕</button>
+    </h4>
+    <table class="const-tbl">
+      <thead>
+        <tr><th colspan="2">ثابت تأين الحمض الضعيف (Ka)</th></tr>
+        <tr><th>الحمض</th><th>قيمة Ka</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>حمض الميثانويك <span dir="ltr"><b>HCOOH</b></span></td><td dir="ltr"><b>1.7 × 10⁻⁴</b></td></tr>
+        <tr><td>حمض الإيثانويك <span dir="ltr"><b>CH₃COOH</b></span></td><td dir="ltr"><b>1.7 × 10⁻⁵</b></td></tr>
+      </tbody>
+    </table>
+    <table class="const-tbl">
+      <thead>
+        <tr><th colspan="2">ثابت تأين القاعدة الضعيفة (Kb)</th></tr>
+        <tr><th>القاعدة</th><th>قيمة Kb</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>الأمونيا <span dir="ltr"><b>NH₃</b></span></td><td dir="ltr"><b>1.8 × 10⁻⁵</b></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- شريط الإرشاد السفلي -->
+  <div class="bottom-caption" id="bottomCaption">اسحب العبوات من الرفّ أعلى اليمين إلى منطقتي المقارنة A و B في الوسط • اسحب الخلفية لتدوير المختبر</div>
+
+  <!-- نافذة التغذية الراجعة والشاشة الختامية -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+        <div class="modal-badge" id="modalBadge" style="margin-bottom:0">✓ أحسنت! اكتمل المشهد</div>
+        <button type="button" class="btn btn-ghost" id="modalTopCloseBtn" style="padding:2px 9px;font-size:12px">✕ إغلاق</button>
+      </div>
+      <h3 id="modalTitle">عنوان النتيجة</h3>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id);
+
+// ---------- 1. الثوابت الكيميائية وبيانات المحاليل ----------
+const CHEMICALS = {
+  HCl: {
+    id: 'HCl',
+    nameAr: 'حمض الهيدروكلوريك',
+    formula: 'HCl',
+    type: 'strongAcid',
+    capColor: 0xe2e8f0, // سدادة زجاجية مصنفرة كما في الصورة
+    glassStopper: true
+  },
+  CH3COOH: {
+    id: 'CH3COOH',
+    nameAr: 'حمض الإيثانويك',
+    formula: 'CH₃COOH',
+    type: 'weakAcid',
+    ka: 1.7e-5,
+    capColor: 0xdc2626, // غطاء أحمر كما في الصورة
+    glassStopper: false
+  },
+  HCOOH: {
+    id: 'HCOOH',
+    nameAr: 'حمض الميثانويك',
+    formula: 'HCOOH',
+    type: 'weakAcid',
+    ka: 1.7e-4,
+    capColor: 0xd97706,
+    glassStopper: false
+  },
+  NaOH: {
+    id: 'NaOH',
+    nameAr: 'هيدروكسيد الصوديوم',
+    formula: 'NaOH',
+    type: 'strongBase',
+    capColor: 0x7c3aed,
+    glassStopper: false
+  },
+  NH3: {
+    id: 'NH3',
+    nameAr: 'أمونيا',
+    formula: 'NH₃',
+    type: 'weakBase',
+    kb: 1.8e-5,
+    capColor: 0x0284c7,
+    glassStopper: false
+  }
+};
+
+function computePh(chemId, conc) {
+  const c = Math.max(0.001, conc);
+  if (chemId === 'HCl') return -Math.log10(c);
+  if (chemId === 'CH3COOH') {
+    const h3o = Math.sqrt(1.7e-5 * c);
+    return -Math.log10(h3o);
+  }
+  if (chemId === 'HCOOH') {
+    const h3o = Math.sqrt(1.7e-4 * c);
+    return -Math.log10(h3o);
+  }
+  if (chemId === 'NaOH') {
+    const poh = -Math.log10(c);
+    return 14 - poh;
+  }
+  if (chemId === 'NH3') {
+    const oh = Math.sqrt(1.8e-5 * c);
+    const poh = -Math.log10(oh);
+    return 14 - poh;
+  }
+  return 7.0;
+}
+
+// ---------- 2. إعداد المشهد ثلاثي الأبعاد (واجهة مختبر محايد بإضاءة بيضاء) ----------
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeef2f6);
+scene.fog = new THREE.Fog(0xeef2f6, 18, 36);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+camera.position.set(0, 3.85, 9.1);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.32, -0.1);
+controls.enableDamping = true;
+controls.minDistance = 4.2;
+controls.maxDistance = 15;
+controls.maxPolarAngle = Math.PI * 0.48;
+
+// ---------- 3. الإضاءة وطاولة المختبر والرفّ العلوي للمواد الكيميائية ----------
+scene.add(new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.78));
+
+const mainLight = new THREE.DirectionalLight(0xffffff, 1.35);
+mainLight.position.set(3.5, 8.5, 5.5);
+mainLight.castShadow = true;
+mainLight.shadow.mapSize.set(2048, 2048);
+Object.assign(mainLight.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 25 });
+mainLight.shadow.bias = -0.0004;
+mainLight.shadow.normalBias = 0.02;
+scene.add(mainLight);
+
+const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.45);
+fillLight.position.set(-5, 4, 3);
+scene.add(fillLight);
+
+// أرضية المختبر وجداره الخلفي
+const labFloor = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 60),
+  new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.9 })
+);
+labFloor.rotation.x = -Math.PI / 2;
+labFloor.position.y = -2.2;
+labFloor.receiveShadow = true;
+scene.add(labFloor);
+
+const backWall = new THREE.Mesh(
+  new THREE.PlaneGeometry(36, 16),
+  new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.85 })
+);
+backWall.position.set(0, 4.5, -2.12);
+backWall.receiveShadow = true;
+scene.add(backWall);
+
+// سطح طاولة المختبر (عند y = 0.0)
+const benchTop = new THREE.Mesh(
+  new THREE.BoxGeometry(11.6, 0.22, 4.6),
+  new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.38, metalness: 0.05 })
+);
+benchTop.position.set(0, -0.11, -0.15);
+benchTop.receiveShadow = true;
+benchTop.castShadow = true;
+scene.add(benchTop);
+
+const benchEdge = new THREE.Mesh(
+  new THREE.BoxGeometry(11.64, 0.24, 0.08),
+  new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 })
+);
+benchEdge.position.set(0, -0.11, 2.15);
+scene.add(benchEdge);
+
+const benchLegMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.35 });
+for (const lx of [-5.3, 5.3]) {
+  for (const lz of [-2.1, 1.85]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.1, 0.18), benchLegMat);
+    leg.position.set(lx, -1.25, lz);
+    leg.castShadow = true;
+    scene.add(leg);
+  }
+}
+
+// الرفّ الجداري أعلى اليمين لحمل عبوات الحموض والقواعد
+const SHELF_POS = new THREE.Vector3(1.65, 2.20, -1.70);
+const shelfGroup = new THREE.Group();
+shelfGroup.position.copy(SHELF_POS);
+
+const shelfBoard = new THREE.Mesh(
+  new THREE.BoxGeometry(4.95, 0.10, 0.82),
+  new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.12 })
+);
+shelfBoard.castShadow = true;
+shelfBoard.receiveShadow = true;
+
+const shelfLip = new THREE.Mesh(
+  new THREE.BoxGeometry(4.95, 0.12, 0.05),
+  new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 })
+);
+shelfLip.position.set(0, 0.01, 0.40);
+
+const bracketMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.5 });
+for (const bx of [-2.05, 0, 2.05]) {
+  const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.38, 0.68), bracketMat);
+  bracket.position.set(bx, -0.22, -0.06);
+  shelfGroup.add(bracket);
+}
+
+shelfGroup.add(shelfBoard, shelfLip);
+scene.add(shelfGroup);
+
+// ---------- 4. اللافتات ثلاثية الأبعاد العائمة (Sprites) ----------
+const allLabels = [];
+function makeLabel(worldH = 0.22, parent = scene) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
+  sp.renderOrder = 16;
+  sp.setText = (txt, bg = '#0f172a', fg = '#ffffff', borderCol = null) => {
+    sp.userData.args = [txt, bg, fg, borderCol];
+    const fs = 52, padX = 32, padY = 16, H = fs + padY * 2 + 12;
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    const font = `900 ${fs}px Cairo, Tahoma, 'Segoe UI', sans-serif`;
+    g.font = font;
+    const tw = Math.ceil(g.measureText(txt).width);
+    c.width = tw + padX * 2 + 16; c.height = H;
+    g.font = font; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = bg; g.globalAlpha = 0.97;
+    g.beginPath(); g.roundRect(6, 6, c.width - 12, H - 12, (H - 12) / 2); g.fill();
+    if (borderCol) {
+      g.lineWidth = 6;
+      g.strokeStyle = borderCol;
+      g.stroke();
+    }
+    g.globalAlpha = 1; g.fillStyle = fg; g.fillText(txt, c.width / 2, H / 2 + 2);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    if (sp.material.map) sp.material.map.dispose();
+    sp.material.map = tex;
+    sp.material.needsUpdate = true;
+    sp.scale.set(worldH * c.width / H, worldH, 1);
+  };
+  sp.visible = false;
+  parent.add(sp);
+  allLabels.push(sp);
+  return sp;
+}
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => allLabels.forEach(l => l.userData.args && l.setText(...l.userData.args)));
+}
+
+const shelfTitle = makeLabel(0.20, scene);
+shelfTitle.setText('رفّ المواد الكيميائية (اسحب العبوة)', '#0369a1', '#ffffff', '#bae6fd');
+shelfTitle.position.set(SHELF_POS.x, SHELF_POS.y + 1.44, SHELF_POS.z);
+shelfTitle.visible = true;
+
+// ---------- 5. بناء عبوات المواد الخمس على الرفّ أعلى اليمين ----------
+const bottleMeshes = [];
+const bottleIds = ['HCl', 'CH3COOH', 'HCOOH', 'NaOH', 'NH3'];
+
+function createReagentBottle(chemId, idx) {
+  const info = CHEMICALS[chemId];
+  const isAcid = info.type.includes('Acid');
+  const accentHex = isAcid ? '#b91c1c' : '#1d4ed8';
+  const g = new THREE.Group();
+
+  // جسم الزجاجة الشفافة
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.25, 0.25, 0.58, 28, 1, true),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xf8fafc,
+      transparent: true,
+      opacity: 0.42,
+      roughness: 0.08,
+      metalness: 0.05,
+      side: THREE.DoubleSide
+    })
+  );
+  body.position.y = 0.29;
+
+  const shoulder = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.25, 0.16, 28, 1, true),
+    new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.42, roughness: 0.08, side: THREE.DoubleSide })
+  );
+  shoulder.position.y = 0.66;
+
+  const neck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11, 0.11, 0.14, 22),
+    new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.55, roughness: 0.12 })
+  );
+  neck.position.y = 0.81;
+
+  // السائل الشفاف عديم اللون داخل العبوة
+  const clearLiquid = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.225, 0.225, 0.44, 24),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.36,
+      roughness: 0.06
+    })
+  );
+  clearLiquid.position.y = 0.23;
+
+  // الغطاء أو السدادة الزجاجية
+  let stopper;
+  if (info.glassStopper) {
+    stopper = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.13, 0.09, 0.14, 20),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35 })
+    );
+  } else {
+    stopper = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.135, 0.135, 0.12, 20),
+      new THREE.MeshStandardMaterial({ color: info.capColor, roughness: 0.35 })
+    );
+  }
+  stopper.position.y = 0.93;
+
+  // ملصق العبوة عالي التباين والوضوح بخط عريض (Bold)
+  const tagCanvas = document.createElement('canvas');
+  tagCanvas.width = 512; tagCanvas.height = 320;
+  const ctx = tagCanvas.getContext('2d');
+  const tagTex = new THREE.CanvasTexture(tagCanvas);
+  tagTex.colorSpace = THREE.SRGBColorSpace;
+  tagTex.anisotropy = 8;
+
+  function drawBottleTag() {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 512, 320);
+
+    // شريط علوي داكن لاسم المادة بالعربية بخط أبيض عريض
+    ctx.fillStyle = accentHex;
+    ctx.fillRect(10, 10, 492, 112);
+
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(8, 8, 496, 304);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 42px Cairo, Tahoma, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(info.nameAr, 256, 68);
+
+    // الصيغة الكيميائية في المنتصف بخط أسود عريض جدًا وكبير
+    ctx.font = '900 84px "Arial Black", "Segoe UI", Tahoma, sans-serif';
+    ctx.fillStyle = '#090d16';
+    ctx.fillText(info.formula, 256, 224);
+    tagTex.needsUpdate = true;
+  }
+  drawBottleTag();
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(drawBottleTag);
+  }
+
+  const labelArc = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.255, 0.255, 0.44, 28, 1, true, -Math.PI * 0.44, Math.PI * 0.88),
+    new THREE.MeshBasicMaterial({ map: tagTex })
+  );
+  labelArc.position.y = 0.31;
+
+  // بطاقة اسم عائمة واضحة وعريضة فوق كل عبوة على الرفّ
+  const topBadge = makeLabel(0.21, g);
+  topBadge.setText(info.formula, '#0f172a', '#ffffff', isAcid ? '#f87171' : '#38bdf8');
+  topBadge.position.set(0, 1.14, 0.04);
+  topBadge.visible = true;
+
+  // منطقة التقاط مريحة للسحب
+  const hitCyl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.35, 0.35, 1.25, 12),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
+  );
+  hitCyl.position.y = 0.58;
+
+  g.add(body, shoulder, neck, clearLiquid, stopper, labelArc, hitCyl);
+
+  const xOffset = (idx - 2) * 0.94;
+  const home = new THREE.Vector3(SHELF_POS.x + xOffset, SHELF_POS.y + 0.05, SHELF_POS.z + 0.05);
+  g.position.copy(home);
+  g.userData = { chemId, home, ret: 0, topBadge };
+  g.traverse(o => {
+    o.userData.grab = 'bottle';
+    o.userData.bottleRoot = g;
+  });
+  scene.add(g);
+  bottleMeshes.push(g);
+  return g;
+}
+
+bottleIds.forEach((id, idx) => createReagentBottle(id, idx));
+
+// ---------- 6. منطقتا المقارنة A و B في الوسط + الكأسين الشفافين (موجودان من البداية) + مقياس pH Infitek ----------
+const ZONE_DEFAULT_POS = {
+  A: new THREE.Vector3(-1.35, 0.0, 0.35),
+  B: new THREE.Vector3(1.55, 0.0, 0.35)
+};
+const ZONE_SINGLE_POS_A = new THREE.Vector3(0.45, 0.0, 0.35);
+
+const ZONE_POS = {
+  A: ZONE_DEFAULT_POS.A.clone(),
+  B: ZONE_DEFAULT_POS.B.clone()
+};
+
+const bodyWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28, metalness: 0.06 });
+const bodyShadeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.08 });
+const portOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3, metalness: 0.1 });
+const chromeBncMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.2, metalness: 0.85 });
+
+function buildInfitekMeter(zoneKey, parentRoot) {
+  const probeSide = zoneKey === 'A' ? -1 : 1;
+  const meterX = probeSide * 1.12;
+  const meterZ = -0.22;
+
+  // حامل جهاز Infitek على الطاولة
+  const cradle = new THREE.Group();
+  cradle.position.set(meterX, 0.0, meterZ);
+  cradle.rotation.y = -probeSide * 0.22;
+
+  const cradleBase = new THREE.Mesh(
+    new THREE.BoxGeometry(0.68, 0.10, 0.58),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.45 })
+  );
+  cradleBase.position.y = 0.05;
+  cradleBase.castShadow = true;
+
+  const cradleBack = new THREE.Mesh(
+    new THREE.BoxGeometry(0.46, 0.38, 0.10),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 })
+  );
+  cradleBack.position.set(0, 0.24, -0.13);
+  cradleBack.rotation.x = -0.22;
+  cradle.add(cradleBase, cradleBack);
+  parentRoot.add(cradle);
+
+  // جسم مقياس Infitek PH-210 المحمول
+  const meterBody = new THREE.Group();
+  meterBody.position.set(meterX, 0.74, meterZ + 0.02);
+  meterBody.rotation.set(-0.20, -probeSide * 0.22, 0);
+  parentRoot.add(meterBody);
+
+  const upperBody = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.60, 0.12), bodyWhiteMat);
+  upperBody.position.set(0, 0.22, 0);
+  upperBody.castShadow = true;
+
+  const leftWing = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.28, 0.11), bodyShadeMat);
+  leftWing.position.set(-0.31, 0.33, 0);
+  const rightWing = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.28, 0.11), bodyShadeMat);
+  rightWing.position.set(0.31, 0.33, 0);
+
+  const midNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.19, 0.14, 4), bodyWhiteMat);
+  midNeck.rotation.y = Math.PI / 4;
+  midNeck.scale.set(1.41, 1, 0.44);
+  midNeck.position.set(0, -0.14, 0);
+
+  const lowerGrip = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.49, 0.115), bodyWhiteMat);
+  lowerGrip.position.set(0, -0.44, 0);
+  lowerGrip.castShadow = true;
+
+  const bottomCap = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.17, 0.06, 24), bodyShadeMat);
+  bottomCap.scale.set(1, 1, 0.3);
+  bottomCap.position.set(0, -0.70, 0);
+
+  const leftOrangeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.11, 16), portOrangeMat);
+  leftOrangeCap.position.set(-0.13, 0.57, 0);
+  leftOrangeCap.rotation.z = 0.28;
+
+  const centerBncMetal = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.09, 16), chromeBncMat);
+  centerBncMetal.position.set(0, 0.56, 0);
+
+  const centerBoot = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.035, 0.11, 16), bodyShadeMat);
+  centerBoot.position.set(0, 0.65, 0);
+
+  const rightOrangeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.12, 16), portOrangeMat);
+  rightOrangeCap.position.set(0.14, 0.58, 0);
+
+  const cableStartAnchor = new THREE.Object3D();
+  cableStartAnchor.position.set(0, 0.70, 0);
+
+  const probeRestAnchor = new THREE.Object3D();
+  probeRestAnchor.position.set(-probeSide * 0.38, 0.10, 0.03);
+
+  // شاشة Infitek PH-210 الديناميكية
+  const lcdCanvas = document.createElement('canvas');
+  lcdCanvas.width = 360; lcdCanvas.height = 760;
+  const lcdCtx = lcdCanvas.getContext('2d');
+  const lcdTex = new THREE.CanvasTexture(lcdCanvas);
+  lcdTex.colorSpace = THREE.SRGBColorSpace;
+
+  const frontPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.45, 1.10),
+    new THREE.MeshBasicMaterial({ map: lcdTex })
+  );
+  frontPlane.position.set(0, -0.06, 0.063);
+
+  meterBody.add(
+    upperBody, leftWing, rightWing, midNeck, lowerGrip, bottomCap,
+    leftOrangeCap, centerBncMetal, centerBoot, rightOrangeCap,
+    cableStartAnchor, probeRestAnchor, frontPlane
+  );
+
+  // مجسّ القياس الأسطواني الشبيه بالقلم (Electrode Probe)
+  const probeGroup = new THREE.Group();
+  parentRoot.add(probeGroup);
+
+  const clipRing = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 10, 18), bodyShadeMat);
+  clipRing.rotation.x = Math.PI / 2;
+  clipRing.position.y = 0.24;
+
+  const probeTopCap = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.055, 16), portOrangeMat);
+  probeTopCap.position.y = 0.49;
+
+  const probeTopAnchor = new THREE.Object3D();
+  probeTopAnchor.position.set(0, 0.52, 0);
+
+  const probeBodyCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.88, 18), bodyWhiteMat);
+  probeBodyCyl.position.y = 0.02;
+  probeBodyCyl.castShadow = true;
+
+  const probeOrangeRing = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.040, 0.035, 18), portOrangeMat);
+  probeOrangeRing.position.y = -0.42;
+
+  const probeGlassTip = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.030, 0.025, 0.09, 16),
+    new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.78, roughness: 0.08 })
+  );
+  probeGlassTip.position.y = -0.48;
+
+  const probeBulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.025, 14, 14),
+    new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 })
+  );
+  probeBulb.position.y = -0.53;
+
+  probeGroup.add(clipRing, probeTopCap, probeTopAnchor, probeBodyCyl, probeOrangeRing, probeGlassTip, probeBulb);
+
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.15 });
+  const cableMesh = new THREE.Mesh(new THREE.BufferGeometry(), cableMat);
+  cableMesh.castShadow = true;
+  parentRoot.add(cableMesh);
+
+  const homePos = new THREE.Vector3(meterX - probeSide * 0.36, 0.82, meterZ + 0.06);
+  const homeQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.20, -probeSide * 0.22, 0));
+  const dockPos = new THREE.Vector3(-probeSide * 0.24, 1.06, 0.06);
+  const dockQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.05, 0, -probeSide * 0.14));
+
+  probeGroup.position.copy(homePos);
+  probeGroup.quaternion.copy(homeQuat);
+
+  function updateMeterLCD(phVal) {
+    const isOn = phVal !== null;
+    lcdCtx.fillStyle = '#f8fafc';
+    lcdCtx.fillRect(0, 0, 360, 760);
+
+    lcdCtx.fillStyle = '#475569';
+    lcdCtx.font = '700 13px sans-serif';
+    lcdCtx.textAlign = 'left';
+    lcdCtx.fillText('Infitek PH-210', 26, 26);
+
+    lcdCtx.fillStyle = isOn ? '#b8daf5' : '#cbd5e1';
+    lcdCtx.fillRect(22, 34, 316, 304);
+    lcdCtx.strokeStyle = '#94a3b8';
+    lcdCtx.lineWidth = 3;
+    lcdCtx.strokeRect(22, 34, 316, 304);
+
+    lcdCtx.strokeStyle = '#1e293b';
+    lcdCtx.lineWidth = 2;
+    lcdCtx.strokeRect(36, 46, 42, 16);
+    lcdCtx.fillStyle = '#1e293b';
+    lcdCtx.fillRect(78, 50, 4, 8);
+    if (isOn) {
+      for (let b = 0; b < 4; b++) lcdCtx.fillRect(39 + b * 9, 49, 7, 10);
+    }
+
+    lcdCtx.fillStyle = '#0f172a';
+    lcdCtx.font = '700 22px sans-serif';
+    lcdCtx.textAlign = 'right';
+    lcdCtx.fillText('pH', 322, 74);
+
+    lcdCtx.textAlign = 'center';
+    if (!isOn) {
+      lcdCtx.fillStyle = '#334155';
+      lcdCtx.font = '700 64px monospace';
+      lcdCtx.fillText('----', 180, 156);
+      lcdCtx.font = '700 18px Cairo, sans-serif';
+      lcdCtx.fillText('في وضع الاستعداد', 180, 200);
+    } else {
+      lcdCtx.fillStyle = '#0f172a';
+      lcdCtx.font = '700 84px monospace';
+      lcdCtx.fillText(phVal.toFixed(2), 186, 162);
+    }
+
+    lcdCtx.fillStyle = '#1e293b';
+    lcdCtx.font = '700 15px sans-serif';
+    lcdCtx.textAlign = 'left';
+    lcdCtx.fillText('ATC   °C', 42, 212);
+    lcdCtx.font = '700 34px monospace';
+    lcdCtx.fillText('25.0', 40, 252);
+
+    lcdCtx.font = '700 14px sans-serif';
+    lcdCtx.textAlign = 'right';
+    lcdCtx.fillText('SLOPE', 318, 212);
+    lcdCtx.font = '700 28px monospace';
+    lcdCtx.fillText('100%', 320, 252);
+
+    lcdCtx.strokeStyle = '#0f172a';
+    lcdCtx.lineWidth = 2.5;
+    lcdCtx.strokeRect(42, 286, 28, 34);
+    lcdCtx.fillStyle = isOn ? '#0284c7' : '#64748b';
+    lcdCtx.fillRect(44, 300, 24, 18);
+    lcdCtx.beginPath();
+    lcdCtx.moveTo(56, 272);
+    lcdCtx.lineTo(56, 310);
+    lcdCtx.stroke();
+
+    lcdCtx.fillStyle = '#f97316';
+    lcdCtx.fillRect(18, 350, 324, 9);
+
+    const btnLabels = [['MODE ▲', 'SET'], ['CAL ▼', 'MEM'], ['HOLD', 'LIGHT']];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 2; c++) {
+        const bx = c === 0 ? 58 : 194;
+        const by = 408 + r * 54;
+        lcdCtx.fillStyle = '#1d4ed8';
+        lcdCtx.beginPath();
+        lcdCtx.roundRect(bx, by, 108, 36, 8);
+        lcdCtx.fill();
+        lcdCtx.fillStyle = '#ffffff';
+        lcdCtx.font = '700 15px sans-serif';
+        lcdCtx.textAlign = 'center';
+        lcdCtx.fillText(btnLabels[r][c], bx + 54, by + 23);
+      }
+    }
+
+    lcdCtx.fillStyle = '#1d4ed8';
+    lcdCtx.font = '900 34px sans-serif';
+    lcdCtx.textAlign = 'center';
+    lcdCtx.fillText('Infitek', 180, 718);
+    lcdTex.needsUpdate = true;
+  }
+
+  const _pS = new THREE.Vector3();
+  const _pE = new THREE.Vector3();
+  function updateCable() {
+    parentRoot.updateMatrixWorld(true);
+    cableStartAnchor.getWorldPosition(_pS);
+    probeTopAnchor.getWorldPosition(_pE);
+    // تحويل الإحداثيات العالمية إلى الإحداثيات المحلية لـ parentRoot حتى لا يتضاعف الإزاحة الأفقية
+    parentRoot.worldToLocal(_pS);
+    parentRoot.worldToLocal(_pE);
+
+    const p1 = _pS.clone().add(new THREE.Vector3(0, 0.28, -0.02));
+    const p2 = _pS.clone().lerp(_pE, 0.5).add(new THREE.Vector3(0, 0.22, -0.04));
+    const p3 = _pE.clone().add(new THREE.Vector3(0, 0.16, 0));
+    const curve = new THREE.CatmullRomCurve3([_pS.clone(), p1, p2, p3, _pE.clone()]);
+    if (cableMesh.geometry) cableMesh.geometry.dispose();
+    cableMesh.geometry = new THREE.TubeGeometry(curve, 26, 0.016, 10, false);
+  }
+
+  updateMeterLCD(null);
+  updateCable();
+
+  return {
+    meterX,
+    meterZ,
+    probeGroup,
+    homePos,
+    homeQuat,
+    dockPos,
+    dockQuat,
+    updateMeterLCD,
+    updateCable
+  };
+}
+
+const zones = {};
+function buildComparisonZone(zoneKey) {
+  const pos = ZONE_POS[zoneKey];
+  const root = new THREE.Group();
+  root.position.copy(pos);
+  scene.add(root);
+
+  // قاعدة منطقة المقارنة على الطاولة
+  const pad = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.95, 1.02, 0.06, 36),
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.15 })
+  );
+  pad.position.y = 0.03;
+  pad.receiveShadow = true;
+
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.78, 0.92, 36),
+    new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.065;
+  root.add(pad, ring);
+
+  // الكأس الزجاجي الشفاف في منطقة المقارنة (موجود من البداية!)
+  const beakerGroup = new THREE.Group();
+  beakerGroup.position.y = 0.06;
+  beakerGroup.visible = true;
+  root.add(beakerGroup);
+
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.36,
+    roughness: 0.06,
+    metalness: 0.04,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const glassWall = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.72, 0.66, 1.48, 36, 1, true),
+    glassMat
+  );
+  glassWall.position.y = 0.74;
+
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(0.72, 0.02, 12, 36),
+    new THREE.MeshStandardMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.85 })
+  );
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 1.48;
+
+  const bottom = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.66, 0.66, 0.04, 32),
+    new THREE.MeshPhysicalMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.65 })
+  );
+  bottom.position.y = 0.02;
+
+  // السائل الشفاف عديم اللون (يظهر عند سكب المحلول داخل الكأس)
+  const liquid = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.68, 0.63, 1.08, 32),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.05,
+      depthWrite: false
+    })
+  );
+  liquid.position.y = 0.58;
+  liquid.visible = false;
+
+  const meniscus = new THREE.Mesh(
+    new THREE.TorusGeometry(0.68, 0.012, 10, 36),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82 })
+  );
+  meniscus.rotation.x = Math.PI / 2;
+  meniscus.position.y = 1.12;
+  meniscus.visible = false;
+
+  beakerGroup.add(glassWall, rim, bottom, liquid, meniscus);
+
+  // حجرة النماذج الجزيئية داخل الكأس
+  const molChamber = new THREE.Group();
+  molChamber.position.set(0, 0.62, 0);
+  molChamber.scale.setScalar(0.78);
+  beakerGroup.add(molChamber);
+
+  // بناء جهاز قياس الرقم الهيدروجيني Infitek PH-210 بنفس تصميم التجربة السابقة
+  const infitek = buildInfitekMeter(zoneKey, root);
+
+  // التسمية أسفل كل كأس: اسم المادة والتركيز
+  const bottomLabel = makeLabel(0.165, scene);
+  bottomLabel.setText(`منطقة المقارنة (${zoneKey})`, '#334155');
+  bottomLabel.position.set(pos.x, 0.14, pos.z + 1.15);
+  bottomLabel.visible = true;
+
+  // شاشة القراءة الرقمية لـ pH أعلى جهاز Infitek (لا تعرض الرقم قبل التوقع!)
+  const phLabel = makeLabel(0.18, scene);
+  phLabel.setText('pH: ----', '#0f172a', '#94a3b8');
+  phLabel.position.set(pos.x + infitek.meterX, 1.62, pos.z + infitek.meterZ);
+  phLabel.visible = true;
+
+  zones[zoneKey] = {
+    key: zoneKey,
+    root,
+    pos,
+    ring,
+    glassMat,
+    beakerGroup,
+    liquid,
+    meniscus,
+    molChamber,
+    infitek,
+    bottomLabel,
+    phLabel,
+    mols: []
+  };
+}
+
+buildComparisonZone('A');
+buildComparisonZone('B');
+
+// عدستا التكبير الدائريتان المستقلتان بدون عصا في المنتصف وبحجم كبير يحيط بالكأسين دون تغطيتهما
+const magnifierGroup = new THREE.Group();
+magnifierGroup.visible = false;
+scene.add(magnifierGroup);
+
+function buildStandaloneLens(sideSign) {
+  const g = new THREE.Group();
+  const radius = 0.94;
+  const frame = new THREE.Mesh(
+    new THREE.TorusGeometry(radius, 0.044, 16, 48),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.75 })
+  );
+  const goldRing = new THREE.Mesh(
+    new THREE.TorusGeometry(radius - 0.045, 0.018, 12, 48),
+    new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.8 })
+  );
+  const glass = new THREE.Mesh(
+    new THREE.CircleGeometry(radius - 0.05, 44),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.10,
+      roughness: 0.04,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    })
+  );
+  // مقبض جانبي خارجي بعيد عن المنتصف
+  const handle = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.036, 0.044, 0.65, 14),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45 })
+  );
+  handle.position.set(sideSign * 0.86, -0.86, 0);
+  handle.rotation.z = sideSign * (Math.PI / 4);
+
+  g.add(frame, goldRing, glass, handle);
+  return g;
+}
+
+const lensA = buildStandaloneLens(-1);
+const lensB = buildStandaloneLens(1);
+magnifierGroup.add(lensA, lensB);
+
+function syncMagnifierPositions() {
+  lensA.position.set(zones.A.pos.x, 0.84, zones.A.pos.z + 1.05);
+  lensB.position.set(zones.B.pos.x, 0.84, zones.B.pos.z + 1.05);
+  lensB.visible = zones.B.root.visible;
+}
+syncMagnifierPositions();
+
+// ---------- 7. النماذج الجزيئية ثلاثية الأبعاد داخل الكؤوس (مطابقة لصور الوثيقة) ----------
+const matO = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.25 }); // أكسجين أحمر
+const matH = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.22 }); // هيدروجين أبيض
+const matC = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35 }); // كربون رمادي داكن
+const matN = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25 }); // نيتروجين أزرق
+const matCl = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.28 }); // كلوريد أخضر
+const matNa = new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.28 }); // صوديوم بنفسجي
+
+function sphere(r, mat) {
+  return new THREE.Mesh(new THREE.SphereGeometry(r, 18, 18), mat);
+}
+
+// أيون الهيدرونيوم H3O+
+function buildH3O() {
+  const g = new THREE.Group();
+  const o = sphere(0.11, matO);
+  const h1 = sphere(0.058, matH); h1.position.set(-0.10, -0.07, 0.03);
+  const h2 = sphere(0.058, matH); h2.position.set(0.10, -0.07, 0.03);
+  const h3 = sphere(0.058, matH); h3.position.set(0, 0.11, -0.03);
+  const lb = makeLabel(0.13, g);
+  lb.setText('H₃O⁺', '#b91c1c');
+  lb.position.set(0, 0.21, 0.06);
+  lb.visible = true;
+  g.add(o, h1, h2, h3);
+  return g;
+}
+
+// أيون الكلوريد Cl-
+function buildCl() {
+  const g = new THREE.Group();
+  const s = sphere(0.115, matCl);
+  const lb = makeLabel(0.13, g);
+  lb.setText('Cl⁻', '#15803d');
+  lb.position.set(0, 0.20, 0.06);
+  lb.visible = true;
+  g.add(s);
+  return g;
+}
+
+// جزيء حمض الإيثانويك غير المتأين CH3COOH
+function buildCH3COOH() {
+  const g = new THREE.Group();
+  const c1 = sphere(0.085, matC); c1.position.set(-0.08, 0, 0);
+  const c2 = sphere(0.085, matC); c2.position.set(0.07, 0, 0);
+  const o1 = sphere(0.085, matO); o1.position.set(0.13, 0.11, 0);
+  const o2 = sphere(0.085, matO); o2.position.set(0.14, -0.10, 0);
+  const hAcid = sphere(0.05, matH); hAcid.position.set(0.24, -0.10, 0);
+  const h1 = sphere(0.048, matH); h1.position.set(-0.16, 0.08, 0.04);
+  const h2 = sphere(0.048, matH); h2.position.set(-0.16, -0.08, 0.04);
+  const h3 = sphere(0.048, matH); h3.position.set(-0.09, 0, -0.11);
+  g.add(c1, c2, o1, o2, hAcid, h1, h2, h3);
+  return g;
+}
+
+// أيون الإيثانوات CH3COO-
+function buildCH3COO() {
+  const g = new THREE.Group();
+  const c1 = sphere(0.085, matC); c1.position.set(-0.08, 0, 0);
+  const c2 = sphere(0.085, matC); c2.position.set(0.07, 0, 0);
+  const o1 = sphere(0.085, matO); o1.position.set(0.14, 0.10, 0);
+  const o2 = sphere(0.085, matO); o2.position.set(0.14, -0.10, 0);
+  const h1 = sphere(0.048, matH); h1.position.set(-0.16, 0.08, 0.04);
+  const h2 = sphere(0.048, matH); h2.position.set(-0.16, -0.08, 0.04);
+  const lb = makeLabel(0.12, g);
+  lb.setText('CH₃COO⁻', '#0369a1');
+  lb.position.set(0.05, 0.22, 0.06);
+  lb.visible = true;
+  g.add(c1, c2, o1, o2, h1, h2);
+  return g;
+}
+
+// جزيء حمض الميثانويك HCOOH
+function buildHCOOH() {
+  const g = new THREE.Group();
+  const c = sphere(0.085, matC);
+  const hC = sphere(0.05, matH); hC.position.set(-0.12, 0, 0);
+  const o1 = sphere(0.085, matO); o1.position.set(0.08, 0.11, 0);
+  const o2 = sphere(0.085, matO); o2.position.set(0.09, -0.10, 0);
+  const hO = sphere(0.05, matH); hO.position.set(0.19, -0.10, 0);
+  g.add(c, hC, o1, o2, hO);
+  return g;
+}
+
+// أيون الميثانوات HCOO-
+function buildHCOO() {
+  const g = new THREE.Group();
+  const c = sphere(0.085, matC);
+  const hC = sphere(0.05, matH); hC.position.set(-0.12, 0, 0);
+  const o1 = sphere(0.085, matO); o1.position.set(0.09, 0.10, 0);
+  const o2 = sphere(0.085, matO); o2.position.set(0.09, -0.10, 0);
+  const lb = makeLabel(0.12, g);
+  lb.setText('HCOO⁻', '#d97706');
+  lb.position.set(0.04, 0.21, 0.06);
+  lb.visible = true;
+  g.add(c, hC, o1, o2);
+  return g;
+}
+
+// أيون الصوديوم Na+
+function buildNa() {
+  const g = new THREE.Group();
+  const s = sphere(0.11, matNa);
+  const lb = makeLabel(0.13, g);
+  lb.setText('Na⁺', '#6d28d9');
+  lb.position.set(0, 0.20, 0.06);
+  lb.visible = true;
+  g.add(s);
+  return g;
+}
+
+// أيون الهيدروكسيد OH-
+function buildOH() {
+  const g = new THREE.Group();
+  const o = sphere(0.105, matO);
+  const h = sphere(0.056, matH); h.position.set(0.11, 0, 0);
+  const lb = makeLabel(0.13, g);
+  lb.setText('OH⁻', '#b91c1c');
+  lb.position.set(0, 0.20, 0.06);
+  lb.visible = true;
+  g.add(o, h);
+  return g;
+}
+
+// جزيء الأمونيا الهرمي الثلاثي NH3
+function buildNH3() {
+  const g = new THREE.Group();
+  const n = sphere(0.105, matN);
+  const h1 = sphere(0.054, matH); h1.position.set(-0.10, -0.07, 0.05);
+  const h2 = sphere(0.054, matH); h2.position.set(0.10, -0.07, 0.05);
+  const h3 = sphere(0.054, matH); h3.position.set(0, -0.07, -0.10);
+  g.add(n, h1, h2, h3);
+  return g;
+}
+
+// أيون الأمونيوم NH4+
+function buildNH4() {
+  const g = new THREE.Group();
+  const n = sphere(0.105, matN);
+  const h1 = sphere(0.054, matH); h1.position.set(-0.10, -0.06, 0.05);
+  const h2 = sphere(0.054, matH); h2.position.set(0.10, -0.06, 0.05);
+  const h3 = sphere(0.054, matH); h3.position.set(0, -0.06, -0.10);
+  const h4 = sphere(0.054, matH); h4.position.set(0, 0.12, 0);
+  const lb = makeLabel(0.13, g);
+  lb.setText('NH₄⁺', '#1d4ed8');
+  lb.position.set(0, 0.22, 0.06);
+  lb.visible = true;
+  g.add(n, h1, h2, h3, h4);
+  return g;
+}
+
+function populateZoneMolecules(zoneKey, chemId) {
+  const z = zones[zoneKey];
+  while (z.molChamber.children.length > 0) {
+    z.molChamber.remove(z.molChamber.children[0]);
+  }
+  z.mols.length = 0;
+  if (!chemId) return;
+
+  const gridCoords = [
+    [-0.32, 0.30, 0.08], [0.0, 0.34, -0.08], [0.32, 0.30, 0.08],
+    [-0.34, 0.0, -0.08], [0.0, 0.02, 0.10],  [0.34, 0.0, -0.08],
+    [-0.30, -0.30, 0.08], [0.0, -0.32, -0.08], [0.30, -0.30, 0.08]
+  ];
+
+  let builders = [];
+  if (chemId === 'HCl') {
+    // تأين كلي 100%: فقط H3O+ و Cl- دون جزيئات HCl
+    builders = [buildH3O, buildCl, buildH3O, buildCl, buildH3O, buildCl, buildH3O, buildCl];
+  } else if (chemId === 'CH3COOH') {
+    // تأين جزئي ضعيف جدًا (Ka = 1.7e-5): جزيئات CH3COOH كثيرة، وقليل من CH3COO- و H3O+
+    builders = [
+      buildCH3COOH, buildCH3COOH, buildCH3COOH,
+      buildCH3COOH, buildCH3COOH, buildCH3COOH,
+      buildCH3COO, buildH3O
+    ];
+  } else if (chemId === 'HCOOH') {
+    // تأين نسبي أكبر من الإيثانويك (Ka = 1.7e-4): زوجان من HCOO- و H3O+ مع جزيئات HCOOH
+    builders = [
+      buildHCOOH, buildHCOOH, buildHCOOH, buildHCOOH,
+      buildHCOO, buildH3O, buildHCOO, buildH3O
+    ];
+  } else if (chemId === 'NaOH') {
+    // تفكك كلي 100%: أيونات Na+ و OH- منفصلة تمامًا
+    builders = [buildOH, buildNa, buildOH, buildNa, buildOH, buildNa, buildOH, buildNa];
+  } else if (chemId === 'NH3') {
+    // تأين جزئي للقاعدة الضعيفة: جزيئات NH3 هرمية كثيرة وقليل من NH4+ و OH-
+    builders = [
+      buildNH3, buildNH3, buildNH3,
+      buildNH3, buildNH3, buildNH3,
+      buildNH4, buildOH
+    ];
+  }
+
+  builders.forEach((fn, idx) => {
+    const m = fn();
+    const pos = gridCoords[idx % gridCoords.length];
+    m.position.set(...pos);
+    z.molChamber.add(m);
+    z.mols.push({ mesh: m, base: m.position.clone(), phase: idx * 0.9 });
+  });
+}
+
+// ---------- 8. المؤثرات الصوتية التفاعلية ----------
+let audioCtx = null;
+function beep(freq = 580, dur = 0.14) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gn = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.3, audioCtx.currentTime + dur);
+    gn.gain.setValueAtTime(0.14, audioCtx.currentTime);
+    gn.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur + 0.02);
+    osc.connect(gn).connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur + 0.03);
+  } catch (e) {}
+}
+
+// ---------- 9. إدارة حالة التجربة والمشاهد الخمسة ----------
+const SCENE_META = {
+  1: {
+    title: 'المشهد 1: التأين الكلي والجزئي',
+    instruction: '<b>المشهد 1:</b> اسحب عبوتي <b>HCl</b> و <b>CH₃COOH</b> من الرفّ أعلى اليمين إلى منطقتي المقارنة (A و B) واضبط التركيز على <b>0.10 M</b> لكلٍّ منهما.',
+    mode: 'compare',
+    required: ['HCl', 'CH3COOH'],
+    question: 'أيّ الحمضين أقوى عند التركيز نفسه (0.10 M)؟',
+    options: [
+      { id: 'HCl', label: 'حمض الهيدروكلوريك (HCl)', correct: true, msg: 'HCl أقوى لأنه يتأين كليًا في الماء منتجًا تركيزًا أعلى من أيونات H₃O⁺.' },
+      { id: 'CH3COOH', label: 'حمض الإيثانويك (CH₃COOH)', correct: false, msg: 'قارن نسبة الجسيمات المتأينة عند التركيز نفسه؛ CH₃COOH يتأين جزئيًا فقط.' }
+    ]
+  },
+  2: {
+    title: 'المشهد 2: مقارنة حمضين ضعيفين (Ka)',
+    instruction: '<b>المشهد 2:</b> اسحب عبوتي <b>CH₃COOH</b> و <b>HCOOH</b> إلى منطقتي المقارنة، ثبّت التركيز عند <b>0.10 M</b>، افتح <b>جدول Ka</b> ثم توقّع الحمض الأقوى والأقل pH.',
+    mode: 'compare',
+    required: ['CH3COOH', 'HCOOH'],
+    question: 'بالاستعانة بجدول Ka، أيّ الحمضين أقوى وأقل رقمًا هيدروجينيًا (pH)؟',
+    options: [
+      { id: 'HCOOH', label: 'حمض الميثانويك (HCOOH) — Ka = 1.7×10⁻⁴', correct: true, msg: 'الأكبر Ka أقوى عند المقارنة؛ فحمض الميثانويك (pH=2.38) أقوى من الإيثانويك (pH=2.89).' },
+      { id: 'CH3COOH', label: 'حمض الإيثانويك (CH₃COOH) — Ka = 1.7×10⁻⁵', correct: false, msg: 'عند تساوي التركيز، قارن Ka ثم اربطه بتركيز الهيدرونيوم [H₃O⁺].' }
+    ]
+  },
+  3: {
+    title: 'المشهد 3: تعبير وحساب ثابت تأين الحمض Ka',
+    instruction: '<b>المشهد 3:</b> اختر/اسحب محلول <b>CH₃COOH</b> بتركيز <b>0.10 M</b>، كوّن تعبير ثابت التأين <b>Ka</b> بالسحب، ثم احسب <b>[H₃O⁺]</b> و <b>pH</b> وتحقق.',
+    mode: 'calc',
+    chemId: 'CH3COOH',
+    eqText: 'CH₃COOH(aq) + H₂O(l) ⇌ CH₃COO⁻(aq) + H₃O⁺(aq)',
+    kLabel: 'Ka =',
+    chips: ['[CH₃COO⁻]', '[H₃O⁺]', '[CH₃COOH]', '[H₂O]'],
+    validNum: ['[CH₃COO⁻]', '[H₃O⁺]'],
+    validDen: '[CH₃COOH]',
+    inputs: [
+      { id: 'inpH3O', label: 'تركيز [H₃O⁺] (M):', placeholder: 'صيغة: 2.50e-4', target: 1.30e-3, tol: 0.05e-3 },
+      { id: 'inpPh3', label: 'الرقم الهيدروجيني pH:', placeholder: 'صيغة: 4.20', target: 2.89, tol: 0.02 }
+    ],
+    hintText: 'تلميح: النواتج في البسط والمتفاعلات في المقام (دون الماء). احسب [H₃O⁺] = √(Ka × 0.10) ثم pH = -log[H₃O⁺].'
+  },
+  4: {
+    title: 'المشهد 4: القاعدة القوية والقاعدة الضعيفة',
+    instruction: '<b>المشهد 4:</b> اسحب عبوتي <b>NaOH</b> و <b>NH₃</b> من الرفّ إلى منطقتي المقارنة (A و B) واضبط التركيز على <b>0.10 M</b> لكلٍّ منهما.',
+    mode: 'compare',
+    required: ['NaOH', 'NH3'],
+    question: 'أيّ القاعدتين أقوى وأعلى رقمًا هيدروجينيًا (pH) عند التركيز نفسه (0.10 M)؟',
+    options: [
+      { id: 'NaOH', label: 'هيدروكسيد الصوديوم (NaOH) — قاعدة قوية', correct: true, msg: 'NaOH قاعدة قوية تتفكك كليًا في الماء منتجةً تركيزًا أعلى من أيونات OH⁻ (pH = 13.00) مقارنة بالأمونيا NH₃ (pH = 11.13).' },
+      { id: 'NH3', label: 'الأمونيا (NH₃) — قاعدة ضعيفة (Kb = 1.8×10⁻⁵)', correct: false, msg: 'الأمونيا تتأين جزئيًا فقط في الماء؛ قارن تركيز أيونات OH⁻ الناتجة عند 0.10 M.' }
+    ]
+  },
+  5: {
+    title: 'المشهد 5: تعبير وحساب ثابت تأين القاعدة Kb',
+    instruction: '<b>المشهد 5:</b> اسحب عبوة <b>NH₃</b> من الرفّ إلى الكأس الشفاف واضبط التركيز على <b>0.10 M</b>، ثم كوّن تعبير <b>Kb</b> واحسب <b>[OH⁻]</b> و <b>pOH</b> و <b>pH</b>.',
+    mode: 'calc',
+    chemId: 'NH3',
+    eqText: 'NH₃(aq) + H₂O(l) ⇌ NH₄⁺(aq) + OH⁻(aq)',
+    kLabel: 'Kb =',
+    chips: ['[NH₄⁺]', '[OH⁻]', '[NH₃]', '[H₂O]'],
+    validNum: ['[NH₄⁺]', '[OH⁻]'],
+    validDen: '[NH₃]',
+    inputs: [
+      { id: 'inpOH', label: 'تركيز [OH⁻] (M):', placeholder: 'صيغة: 3.40e-4', target: 1.335e-3, tol: 0.04e-3 },
+      { id: 'inpPoh', label: 'قيمة pOH:', placeholder: 'صيغة: 4.15', target: 2.875, tol: 0.025 },
+      { id: 'inpPh5', label: 'قيمة pH:', placeholder: 'صيغة: 9.85', target: 11.125, tol: 0.025 }
+    ],
+    hintText: 'تلميح: احسب [OH⁻] = √(Kb × 0.10)، ثم pOH = -log[OH⁻]، ثم استخدم العلاقة pH + pOH = 14.'
+  }
+};
+
+// ---------- 10. حالة التجربة والدوال المساعدة ----------
+const state = {
+  scene: 1,
+  zoneA: null,
+  zoneB: null,
+  concA: 0.10,
+  concB: 0.10,
+  predCorrect: false,
+  magnified: false,
+  measured: false,
+  completed: { 1: false, 2: false, 3: false, 4: false, 5: false },
+  summaryShownOnce: false,
+  slots: { num1: null, num2: null, den1: null },
+  selectedChip: null
+};
+
+function allScenesCompleted() {
+  return [1, 2, 3, 4, 5].every(n => Boolean(state.completed[n]));
+}
+
+function updateStepPills() {
+  document.querySelectorAll('.step-pill').forEach(btn => {
+    const n = Number(btn.dataset.scene);
+    btn.classList.toggle('active', n === state.scene);
+    btn.classList.toggle('done', Boolean(state.completed[n]));
+  });
+  const sumBtn = $('showSummaryBtn');
+  if (allScenesCompleted()) {
+    sumBtn.style.display = 'inline-flex';
+    sumBtn.disabled = false;
+  }
+}
+
+function handleAllCompletedProgress(forceOpen = false) {
+  updateStepPills();
+  if (allScenesCompleted() && (forceOpen || !state.summaryShownOnce)) {
+    state.summaryShownOnce = true;
+    showFinalSummaryModal();
+  }
+}
+
+function updateZoneCards() {
+  const meta = SCENE_META[state.scene];
+  const entries = [
+    { key: 'A', chemId: state.zoneA, conc: state.concA, card: $('cardZoneA'), lbl: $('lblZoneA'), box: $('phBoxA'), val: $('valPhA') },
+    { key: 'B', chemId: state.zoneB, conc: state.concB, card: $('cardZoneB'), lbl: $('lblZoneB'), box: $('phBoxB'), val: $('valPhB') }
+  ];
+
+  for (const item of entries) {
+    const z = zones[item.key];
+    const hasChem = Boolean(item.chemId);
+    z.liquid.visible = hasChem;
+    z.meniscus.visible = hasChem;
+
+    if (!hasChem) {
+      item.card.classList.remove('filled');
+      item.lbl.textContent = 'فارغة (اسحب عبوة)';
+      item.box.classList.add('locked');
+      item.val.textContent = meta.mode === 'calc' ? 'يُحسب من الثابت' : 'مخفي قبل التوقع';
+      z.bottomLabel.setText(meta.mode === 'calc' ? 'كأس الفحص (فارغ)' : `منطقة المقارنة (${item.key})`, '#334155');
+      z.phLabel.setText('pH: ----', '#0f172a', '#94a3b8');
+      z.infitek.updateMeterLCD(null);
+      continue;
+    }
+
+    const info = CHEMICALS[item.chemId];
+    item.card.classList.add('filled');
+    item.lbl.textContent = `${info.formula} (${item.conc.toFixed(2)} M)`;
+    z.bottomLabel.setText(`${info.formula} • ${item.conc.toFixed(2)} M`, '#0369a1');
+
+    const showReading = meta.mode === 'compare'
+      ? state.measured
+      : Boolean(state.completed[state.scene]);
+
+    if (showReading) {
+      const ph = computePh(item.chemId, item.conc);
+      item.box.classList.remove('locked');
+      item.val.textContent = ph.toFixed(2);
+      z.phLabel.setText(`pH: ${ph.toFixed(2)}`, '#0369a1', '#ffffff');
+      z.infitek.updateMeterLCD(ph);
+    } else {
+      item.box.classList.add('locked');
+      item.val.textContent = meta.mode === 'calc' ? 'أكمل الحساب أولًا' : 'مخفي قبل التوقع';
+      z.phLabel.setText('pH: ----', '#0f172a', '#94a3b8');
+      z.infitek.updateMeterLCD(null);
+    }
+  }
+}
+
+function checkCompareReady() {
+  const meta = SCENE_META[state.scene];
+  if (!meta || meta.mode !== 'compare') return;
+
+  const placed = [state.zoneA, state.zoneB].filter(Boolean);
+  const hasBoth = meta.required.every(req => placed.includes(req));
+  const concMatch = Math.abs(state.concA - 0.10) < 0.005 && Math.abs(state.concB - 0.10) < 0.005;
+
+  if (hasBoth && concMatch) {
+    if ($('predBox').style.display === 'none') {
+      $('predBox').style.display = 'block';
+      if (isMobileView()) setSheetCollapsed(false);
+    }
+  } else {
+    $('predBox').style.display = 'none';
+  }
+
+  $('magnifyMeasureBtn').disabled = !(hasBoth && concMatch && state.predCorrect);
+}
+
+function updateCalcVisibility() {
+  const meta = SCENE_META[state.scene];
+  if (!meta || meta.mode !== 'calc') return;
+
+  const hasChem = state.zoneA === meta.chemId;
+  const hasConc = Math.abs(state.concA - 0.10) < 0.005;
+  const ready = hasChem && hasConc;
+
+  const formula = CHEMICALS[meta.chemId].formula;
+  $('calcStep1Status').textContent = `${hasChem ? '✅' : '⬜'} 1. اسحب عبوة ${formula} من الرفّ إلى الكأس الشفاف`;
+  $('calcStep1Status').style.color = hasChem ? 'var(--ok)' : '#92400e';
+
+  $('calcStep2Status').textContent = `${hasConc ? '✅' : '⬜'} 2. اضبط مؤشر التركيز على 0.10 M (الحالي: ${state.concA.toFixed(2)} M)`;
+  $('calcStep2Status').style.color = hasConc ? 'var(--ok)' : '#92400e';
+
+  $('calcLockNotice').style.display = ready ? 'none' : 'block';
+  $('calcReadyContent').style.display = ready ? 'flex' : 'none';
+}
+
+function assignBottleToZone(chemId, zoneKey) {
+  const meta = SCENE_META[state.scene];
+
+  // في المشهدين 3 و 5 نستخدم منطقة الفحص الواحدة A للمحلول المحدد
+  if (meta.mode === 'calc') {
+    if (chemId !== meta.chemId) {
+      $('bottomCaption').textContent = `في هذا المشهد اسحب عبوة ${CHEMICALS[meta.chemId].formula} من الرفّ إلى الكأس.`;
+      beep(300);
+      return;
+    }
+    state.zoneA = chemId;
+    state.zoneB = null;
+    populateZoneMolecules('A', chemId);
+    populateZoneMolecules('B', null);
+    updateZoneCards();
+    updateCalcVisibility();
+    if (isMobileView()) setSheetCollapsed(false);
+    beep(620);
+    if (Math.abs(state.concA - 0.10) >= 0.005) {
+      $('bottomCaption').textContent = `تم وضع ${CHEMICALS[chemId].formula} في الكأس! اضبط الآن مؤشر التركيز من 0.00 M إلى 0.10 M لإظهار المعادلة.`;
+    } else {
+      $('bottomCaption').textContent = 'ممتاز! ظهرت المعادلة وتعبير الثابت، أكمل الآن بناء التعبير وإدخال النتائج.';
+    }
+    return;
+  }
+
+  // التحقق من أن المادة ضمن مواد المشهد الحالي
+  if (!meta.required.includes(chemId)) {
+    const reqNames = meta.required.map(id => CHEMICALS[id].formula).join(' و ');
+    $('bottomCaption').textContent = `في هذا المشهد نحتاج إلى عبوتي ${reqNames} فقط.`;
+    beep(300);
+    return;
+  }
+
+  // منع تكرار نفس المادة في الكأسين معًا
+  if (zoneKey === 'A' && state.zoneB === chemId) {
+    state.zoneB = null;
+    populateZoneMolecules('B', null);
+  } else if (zoneKey === 'B' && state.zoneA === chemId) {
+    state.zoneA = null;
+    populateZoneMolecules('A', null);
+  }
+
+  if (zoneKey === 'A') state.zoneA = chemId;
+  else state.zoneB = chemId;
+
+  state.measured = false;
+  state.magnified = false;
+  magnifierGroup.visible = false;
+  populateZoneMolecules(zoneKey, chemId);
+  updateZoneCards();
+  checkCompareReady();
+  if (isMobileView()) setSheetCollapsed(false);
+  beep(620);
+
+  if (state.zoneA && state.zoneB) {
+    $('bottomCaption').textContent = 'أحسنت! تأكد أن التركيز 0.10 M، ثم أجب عن سؤال التوقع واضغط «تفعيل العدسة والقياس».';
+  } else {
+    const remaining = meta.required.find(id => id !== chemId);
+    $('bottomCaption').textContent = `تم وضع ${CHEMICALS[chemId].formula}. اسحب الآن عبوة ${CHEMICALS[remaining].formula} إلى الكأس الآخر.`;
+  }
+}
+
+// ---------- 11. التوقع والعدسة (المشاهد 1 و 2 و 4) وبناء التعبير والحساب (المشهدان 3 و 5) ----------
+function renderPredictionBox(meta) {
+  $('predQuestion').textContent = meta.question;
+  const optsWrap = $('predOptions');
+  const fb = $('predFeedback');
+  optsWrap.innerHTML = '';
+  fb.className = 'feedback-inline';
+  fb.textContent = '';
+
+  meta.options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pred-opt';
+    btn.textContent = opt.label;
+    btn.onclick = () => {
+      Array.from(optsWrap.children).forEach(el => el.classList.remove('selected-ok', 'selected-bad'));
+      btn.classList.add(opt.correct ? 'selected-ok' : 'selected-bad');
+      fb.className = `feedback-inline show ${opt.correct ? 'ok' : 'bad'}`;
+      fb.textContent = (opt.correct ? '✓ توقّع صحيح: ' : '✗ حاول مجددًا: ') + opt.msg;
+      state.predCorrect = Boolean(opt.correct);
+      beep(opt.correct ? 720 : 280);
+      checkCompareReady();
+      if (opt.correct) {
+        $('bottomCaption').textContent = 'توقّع ممتاز! اضغط الآن على «🔍 تفعيل العدسة والقياس» لمشاهدة الجسيمات وقراءة pH.';
+      }
+    };
+    optsWrap.appendChild(btn);
+  });
+}
+
+$('magnifyMeasureBtn').onclick = () => {
+  const meta = SCENE_META[state.scene];
+  if (!meta || meta.mode !== 'compare' || !state.predCorrect) return;
+
+  state.magnified = true;
+  state.measured = true;
+  magnifierGroup.visible = true;
+  syncMagnifierPositions();
+  updateZoneCards();
+
+  state.completed[state.scene] = true;
+  updateStepPills();
+  beep(780, 0.2);
+
+  const phA = computePh(state.zoneA, state.concA).toFixed(2);
+  const phB = computePh(state.zoneB, state.concB).toFixed(2);
+  const fA = CHEMICALS[state.zoneA].formula;
+  const fB = CHEMICALS[state.zoneB].formula;
+
+  let detailHtml = '';
+  if (state.scene === 1) {
+    detailHtml = `
+      <p>عند التركيز نفسه (<b>0.10 M</b>): قراءة <b dir="ltr">HCl</b> هي <b dir="ltr">pH = 1.00</b>، بينما قراءة <b dir="ltr">CH₃COOH</b> هي <b dir="ltr">pH = 2.89</b>.</p>
+      <p>• يتأيّن حمض الهيدروكلوريك (<b dir="ltr">HCl</b>) <b>كليًا</b> في الماء منتجًا أيونات <b dir="ltr">H₃O⁺</b> و <b dir="ltr">Cl⁻</b> فقط.<br>
+      • بينما يتأيّن حمض الإيثانويك (<b dir="ltr">CH₃COOH</b>) <b>جزئيًا</b> فيبقى معظم الحمض على شكل جزيئات غير متأينة ويكون تركيز <b dir="ltr">H₃O⁺</b> أقل.</p>`;
+  } else if (state.scene === 2) {
+    detailHtml = `
+      <p>عند التركيز نفسه (<b>0.10 M</b>): قراءة <b dir="ltr">HCOOH</b> هي <b dir="ltr">pH = 2.38</b>، بينما قراءة <b dir="ltr">CH₃COOH</b> هي <b dir="ltr">pH = 2.89</b>.</p>
+      <p>• لأن ثابت تأين حمض الميثانويك (<b dir="ltr">Ka = 1.7 × 10⁻⁴</b>) أكبر من ثابت تأين حمض الإيثانويك (<b dir="ltr">Ka = 1.7 × 10⁻⁵</b>)، فإن تأيّنه أكبر وتركيز <b dir="ltr">H₃O⁺</b> فيه أعلى ورقمه الهيدروجيني أقل.</p>`;
+  } else if (state.scene === 4) {
+    detailHtml = `
+      <p>عند التركيز نفسه (<b>0.10 M</b>): قراءة <b dir="ltr">NaOH</b> هي <b dir="ltr">pH = 13.00</b>، بينما قراءة <b dir="ltr">NH₃</b> هي <b dir="ltr">pH = 11.13</b>.</p>
+      <p>• تتفكك القاعدة القوية (<b dir="ltr">NaOH</b>) <b>كليًا</b> إلى أيونات <b dir="ltr">Na⁺</b> و <b dir="ltr">OH⁻</b>، بينما تتأيّن الأمونيا (<b dir="ltr">NH₃</b>) <b>جزئيًا</b> منتجةً كمية أقل من أيونات <b dir="ltr">OH⁻</b>.</p>`;
+  }
+
+  showResultModal(
+    meta.title,
+    `<div class="summary-box"><b>نتائج القياس على مقياس Infitek PH-210:</b><br>• الكأس (A — <span dir="ltr">${fA}</span>): <b>pH = ${phA}</b><br>• الكأس (B — <span dir="ltr">${fB}</span>): <b>pH = ${phB}</b></div>${detailHtml}`,
+    state.scene + 1
+  );
+};
+
+$('resetSceneBtn').onclick = () => setupScene(state.scene);
+
+function parseSciNumber(raw) {
+  if (!raw) return NaN;
+  const normalized = String(raw)
+    .trim()
+    .replace(/[٠-٩]/g, d => '0123456789'['٠١٢٣٤٥٦٧٨٩'.indexOf(d)])
+    .replace(/×\s*10\^?\s*/gi, 'e')
+    .replace(/\*\s*10\^?\s*/gi, 'e')
+    .replace(/\s+/g, '');
+  return Number(normalized);
+}
+
+function refreshSlotUI() {
+  const defaults = { num1: 'البسط 1', num2: 'البسط 2', den1: 'المقام' };
+  const usedVals = Object.values(state.slots).filter(Boolean);
+
+  for (const key of ['num1', 'num2', 'den1']) {
+    const el = $('slot-' + key);
+    const val = state.slots[key];
+    el.classList.remove('slot-ok', 'slot-err');
+    if (val) {
+      el.textContent = val;
+      el.classList.add('filled');
+    } else {
+      el.textContent = defaults[key];
+      el.classList.remove('filled');
+    }
+  }
+
+  document.querySelectorAll('#cardsPool .chem-chip').forEach(chip => {
+    chip.classList.toggle('used', usedVals.includes(chip.dataset.formula));
+    chip.style.outline = state.selectedChip === chip.dataset.formula ? '2px solid var(--accent)' : '';
+  });
+}
+
+function buildCalcWorkspace(meta) {
+  state.slots = { num1: null, num2: null, den1: null };
+  state.selectedChip = null;
+
+  const pool = $('cardsPool');
+  pool.innerHTML = '';
+  meta.chips.forEach(formula => {
+    const chip = document.createElement('div');
+    chip.className = 'chem-chip';
+    chip.textContent = formula;
+    chip.dataset.formula = formula;
+    chip.draggable = true;
+
+    chip.ondragstart = e => {
+      e.dataTransfer.setData('text/plain', formula);
+      state.selectedChip = formula;
+    };
+    chip.onclick = () => {
+      state.selectedChip = state.selectedChip === formula ? null : formula;
+      refreshSlotUI();
+    };
+    pool.appendChild(chip);
+  });
+
+  for (const slotKey of ['num1', 'num2', 'den1']) {
+    const slotEl = $('slot-' + slotKey);
+    slotEl.ondragover = e => {
+      e.preventDefault();
+      slotEl.classList.add('drag-over');
+    };
+    slotEl.ondragleave = () => slotEl.classList.remove('drag-over');
+    slotEl.ondrop = e => {
+      e.preventDefault();
+      slotEl.classList.remove('drag-over');
+      const formula = e.dataTransfer.getData('text/plain') || state.selectedChip;
+      if (formula) {
+        state.slots[slotKey] = formula;
+        state.selectedChip = null;
+        refreshSlotUI();
+        beep(540);
+      }
+    };
+    slotEl.onclick = () => {
+      if (state.selectedChip) {
+        state.slots[slotKey] = state.selectedChip;
+        state.selectedChip = null;
+        refreshSlotUI();
+        beep(540);
+      } else if (state.slots[slotKey]) {
+        state.slots[slotKey] = null;
+        refreshSlotUI();
+        beep(420);
+      }
+    };
+  }
+
+  const inputsWrap = $('numInputsContainer');
+  inputsWrap.innerHTML = '';
+  meta.inputs.forEach(inp => {
+    const row = document.createElement('div');
+    row.className = 'input-group';
+    row.innerHTML = `<label for="${inp.id}">${inp.label}</label><input id="${inp.id}" type="text" inputmode="decimal" placeholder="${inp.placeholder}" autocomplete="off">`;
+    inputsWrap.appendChild(row);
+  });
+
+  const fb = $('calcFeedback');
+  fb.className = 'feedback-inline';
+  fb.textContent = '';
+  refreshSlotUI();
+}
+
+$('clearSlotsBtn').onclick = () => {
+  state.slots = { num1: null, num2: null, den1: null };
+  state.selectedChip = null;
+  refreshSlotUI();
+};
+
+$('resetCalcBtn').onclick = () => setupScene(state.scene);
+
+$('verifyCalcBtn').onclick = () => {
+  const meta = SCENE_META[state.scene];
+  if (!meta || meta.mode !== 'calc') return;
+
+  const fb = $('calcFeedback');
+  if (state.zoneA !== meta.chemId || Math.abs(state.concA - 0.10) >= 0.005) {
+    fb.className = 'feedback-inline show bad';
+    fb.textContent = `اسحب عبوة ${CHEMICALS[meta.chemId].formula} إلى الكأس واضبط التركيز على 0.10 M أولًا.`;
+    beep(280);
+    return;
+  }
+
+  // التحقق من تعبير ثابت التأين
+  const s1 = state.slots.num1;
+  const s2 = state.slots.num2;
+  const d1 = state.slots.den1;
+  const numOk = s1 && s2 && s1 !== s2 && meta.validNum.includes(s1) && meta.validNum.includes(s2);
+  const denOk = d1 === meta.validDen;
+
+  $('slot-num1').classList.toggle('slot-ok', Boolean(s1 && meta.validNum.includes(s1) && s1 !== s2));
+  $('slot-num1').classList.toggle('slot-err', !(s1 && meta.validNum.includes(s1) && s1 !== s2));
+  $('slot-num2').classList.toggle('slot-ok', Boolean(s2 && meta.validNum.includes(s2) && s1 !== s2));
+  $('slot-num2').classList.toggle('slot-err', !(s2 && meta.validNum.includes(s2) && s1 !== s2));
+  $('slot-den1').classList.toggle('slot-ok', denOk);
+  $('slot-den1').classList.toggle('slot-err', !denOk);
+
+  // التحقق من القيم الحسابية
+  let allInputsOk = true;
+  meta.inputs.forEach(inp => {
+    const el = $(inp.id);
+    const val = parseSciNumber(el.value);
+    const ok = Number.isFinite(val) && Math.abs(val - inp.target) <= inp.tol;
+    el.classList.toggle('inp-ok', ok);
+    el.classList.toggle('inp-err', !ok);
+    if (!ok) allInputsOk = false;
+  });
+
+  if (numOk && denOk && allInputsOk) {
+    fb.className = 'feedback-inline show ok';
+    fb.textContent = '✓ إجابة صحيحة ودقيقة! اكتمل بناء تعبير الثابت والحسابات.';
+    state.completed[state.scene] = true;
+    state.measured = true;
+    state.magnified = true;
+    magnifierGroup.visible = true;
+    syncMagnifierPositions();
+    updateZoneCards();
+    updateStepPills();
+    beep(780, 0.2);
+
+    const summaryHtml = state.scene === 3
+      ? `<div class="summary-box">
+          <div class="rank-line">Ka = ([CH₃COO⁻][H₃O⁺]) / [CH₃COOH] = 1.7 × 10⁻⁵</div>
+          • <b dir="ltr">[H₃O⁺] = √(1.7 × 10⁻⁵ × 0.10) = 1.30 × 10⁻³ M</b><br>
+          • <b dir="ltr">pH = -log(1.30 × 10⁻³) = 2.89</b>
+        </div>
+        <p>لاحظ تطابق القيمة المحسوبة نظريًا مع قراءة مقياس <b dir="ltr">Infitek PH-210</b> للمحلول.</p>`
+      : `<div class="summary-box">
+          <div class="rank-line">Kb = ([NH₄⁺][OH⁻]) / [NH₃] = 1.8 × 10⁻⁵</div>
+          • <b dir="ltr">[OH⁻] = √(1.8 × 10⁻⁵ × 0.10) = 1.34 × 10⁻³ M</b><br>
+          • <b dir="ltr">pOH = -log(1.34 × 10⁻³) = 2.87</b><br>
+          • <b dir="ltr">pH = 14 - 2.87 = 11.13</b>
+        </div>
+        <p>بذلك نجد أن محلول الأمونيا قاعدي (<b dir="ltr">pH &gt; 7</b>) وتُطابق القيمة المحسوبة قراءة جهاز القياس.</p>`;
+
+    showResultModal(meta.title, summaryHtml, state.scene + 1);
+  } else {
+    fb.className = 'feedback-inline show bad';
+    fb.textContent = '✗ راجع الخانات المحددة بالأحمر. ' + meta.hintText;
+    beep(280);
+  }
+};
+
+// ---------- 12. تهيئة المشاهد الخمسة عند التنقل ----------
+function setupScene(sceneNum) {
+  state.scene = sceneNum;
+  state.zoneA = null;
+  state.zoneB = null;
+  state.predCorrect = false;
+  state.magnified = false;
+  state.measured = false;
+  magnifierGroup.visible = false;
+
+  const meta = SCENE_META[sceneNum];
+  $('instructionText').innerHTML = meta.instruction;
+  $('sheetTitleText').textContent = meta.title;
+  updateStepPills();
+
+  populateZoneMolecules('A', null);
+  populateZoneMolecules('B', null);
+
+  if (meta.mode === 'compare') {
+    state.concA = 0.10;
+    state.concB = 0.10;
+    $('sliderConcA').value = '0.10';
+    $('sliderConcB').value = '0.10';
+    $('concValA').textContent = '0.10 M';
+    $('concValB').textContent = '0.10 M';
+    $('concLabelA').textContent = 'تركيز المحلول (A):';
+
+    ZONE_POS.A.copy(ZONE_DEFAULT_POS.A);
+    ZONE_POS.B.copy(ZONE_DEFAULT_POS.B);
+    zones.A.root.position.copy(ZONE_POS.A);
+    zones.B.root.position.copy(ZONE_POS.B);
+    zones.B.root.visible = true;
+    zones.A.bottomLabel.position.set(ZONE_POS.A.x, 0.14, ZONE_POS.A.z + 1.15);
+    zones.B.bottomLabel.position.set(ZONE_POS.B.x, 0.14, ZONE_POS.B.z + 1.15);
+    zones.B.bottomLabel.visible = true;
+    zones.A.phLabel.position.set(ZONE_POS.A.x + zones.A.infitek.meterX, 1.62, ZONE_POS.A.z + zones.A.infitek.meterZ);
+    zones.B.phLabel.position.set(ZONE_POS.B.x + zones.B.infitek.meterX, 1.62, ZONE_POS.B.z + zones.B.infitek.meterZ);
+    zones.B.phLabel.visible = true;
+
+    $('cardZoneB').style.display = '';
+    $('zonesGrid').style.gridTemplateColumns = '1fr 1fr';
+    $('concRowB').style.display = 'flex';
+    $('sliderConcB').style.display = 'block';
+    $('compareSection').style.display = 'block';
+    $('calcSection').style.display = 'none';
+    $('predBox').style.display = 'none';
+    $('magnifyMeasureBtn').disabled = true;
+
+    renderPredictionBox(meta);
+    updateZoneCards();
+    const reqNames = meta.required.map(id => CHEMICALS[id].formula).join(' و ');
+    $('bottomCaption').textContent = `اسحب عبوتي ${reqNames} من الرفّ أعلى اليمين إلى الكأسين في منطقتي المقارنة A و B.`;
+  } else {
+    state.concA = 0.00;
+    state.concB = 0.10;
+    $('sliderConcA').value = '0.00';
+    $('concValA').textContent = '0.00 M';
+    $('concLabelA').textContent = 'تركيز المحلول:';
+
+    ZONE_POS.A.copy(ZONE_SINGLE_POS_A);
+    zones.A.root.position.copy(ZONE_POS.A);
+    zones.B.root.visible = false;
+    zones.A.bottomLabel.position.set(ZONE_POS.A.x, 0.14, ZONE_POS.A.z + 1.15);
+    zones.B.bottomLabel.visible = false;
+    zones.A.phLabel.position.set(ZONE_POS.A.x + zones.A.infitek.meterX, 1.62, ZONE_POS.A.z + zones.A.infitek.meterZ);
+    zones.B.phLabel.visible = false;
+
+    $('cardZoneB').style.display = 'none';
+    $('zonesGrid').style.gridTemplateColumns = '1fr';
+    $('concRowB').style.display = 'none';
+    $('sliderConcB').style.display = 'none';
+    $('compareSection').style.display = 'none';
+    $('calcSection').style.display = 'flex';
+
+    $('calcEqBanner').textContent = meta.eqText;
+    $('kSymbolLabel').textContent = meta.kLabel;
+
+    buildCalcWorkspace(meta);
+    updateZoneCards();
+    updateCalcVisibility();
+    $('bottomCaption').textContent = `اسحب عبوة ${CHEMICALS[meta.chemId].formula} من الرفّ إلى الكأس الشفاف واضبط مؤشر التركيز من 0.00 M إلى 0.10 M.`;
+  }
+}
+
+// شريطا التركيز
+$('sliderConcA').oninput = e => {
+  state.concA = Number(e.target.value);
+  $('concValA').textContent = `${state.concA.toFixed(2)} M`;
+  state.measured = false;
+  state.magnified = false;
+  magnifierGroup.visible = false;
+  updateZoneCards();
+  checkCompareReady();
+  updateCalcVisibility();
+};
+
+$('sliderConcB').oninput = e => {
+  state.concB = Number(e.target.value);
+  $('concValB').textContent = `${state.concB.toFixed(2)} M`;
+  state.measured = false;
+  state.magnified = false;
+  magnifierGroup.visible = false;
+  updateZoneCards();
+  checkCompareReady();
+};
+
+// ---------- 13. اللوحة السفلية للهاتف وجدول الثوابت والنوافذ المنبثقة ----------
+function isMobileView() {
+  return window.innerWidth <= 768;
+}
+
+function setSheetCollapsed(collapsed) {
+  const panel = $('leftPanel');
+  const btn = $('toggleSheetBtn');
+  panel.classList.toggle('collapsed', collapsed);
+  btn.setAttribute('aria-expanded', String(!collapsed));
+  btn.textContent = collapsed ? 'إظهار اللوحة ▴' : 'إخفاء ▾';
+}
+
+$('sheetHeader').onclick = () => {
+  const isCollapsed = $('leftPanel').classList.contains('collapsed');
+  setSheetCollapsed(!isCollapsed);
+};
+
+$('toggleConstBtn').onclick = () => {
+  $('constantsCard').classList.toggle('show');
+};
+$('closeConstBtn').onclick = () => {
+  $('constantsCard').classList.remove('show');
+};
+
+document.querySelectorAll('.step-pill').forEach(btn => {
+  btn.onclick = () => {
+    const targetScene = Number(btn.dataset.scene);
+    if (targetScene) setupScene(targetScene);
+  };
+});
+
+function closeResultModal() {
+  $('modalBackdrop').classList.remove('show');
+}
+$('modalTopCloseBtn').onclick = closeResultModal;
+$('modalBackdrop').onclick = e => {
+  if (e.target === $('modalBackdrop')) closeResultModal();
+};
+
+function showResultModal(title, bodyHtml, nextSceneNum) {
+  $('modalBadge').textContent = '✓ أحسنت! اكتمل المشهد';
+  $('modalTitle').textContent = title;
+  $('modalBody').innerHTML = bodyHtml;
+
+  const footer = $('modalFooter');
+  footer.innerHTML = '';
+
+  const stayBtn = document.createElement('button');
+  stayBtn.type = 'button';
+  stayBtn.className = 'btn btn-ghost';
+  stayBtn.textContent = 'البقاء في المشهد';
+  stayBtn.onclick = () => {
+    closeResultModal();
+    handleAllCompletedProgress(false);
+  };
+  footer.appendChild(stayBtn);
+
+  if (nextSceneNum <= 5) {
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'btn btn-primary';
+    nextBtn.textContent = `الانتقال إلى المشهد ${nextSceneNum} ←`;
+    nextBtn.onclick = () => {
+      closeResultModal();
+      setupScene(nextSceneNum);
+    };
+    footer.appendChild(nextBtn);
+  } else {
+    const sumBtn = document.createElement('button');
+    sumBtn.type = 'button';
+    sumBtn.className = 'btn btn-amber';
+    sumBtn.textContent = '🏆 عرض الملخص الختامي';
+    sumBtn.onclick = () => {
+      closeResultModal();
+      showFinalSummaryModal();
+    };
+    footer.appendChild(sumBtn);
+  }
+
+  $('modalBackdrop').classList.add('show');
+}
+
+function showFinalSummaryModal() {
+  $('modalBadge').textContent = '🏆 اكتملت جميع مشاهد التجربة بنجاح';
+  $('modalTitle').textContent = 'الملخص العلمي لتأين الحموض والقواعد الضعيفة';
+  $('modalBody').innerHTML = `
+    <div class="summary-box">
+      <b>1. الترتيب حسب القوة (عند 0.10 M و 25 °C):</b>
+      <div class="rank-line">HCl (pH=1.00) &gt; HCOOH (pH=2.38) &gt; CH₃COOH (pH=2.89)</div>
+      <div class="rank-line">NaOH (pH=13.00) &gt; NH₃ (pH=11.13)</div>
+      <b>2. الاستنتاج الرئيس:</b>
+      <p style="margin:4px 0 0">تتأين الحموض والقواعد القوية كليًا في الماء، بينما تتأين الحموض والقواعد الضعيفة جزئيًا وتزداد قوتها بزيادة قيمة ثابت التأين (<b>Ka</b> أو <b>Kb</b>).</p>
+    </div>
+    <div class="replay-list">
+      <div class="replay-item"><span>المشهد 1: التأين الكلي والجزئي</span><button type="button" class="btn btn-ghost" data-jump="1" style="padding:2px 8px;font-size:11px">إعادة</button></div>
+      <div class="replay-item"><span>المشهد 2: مقارنة حمضين (Ka)</span><button type="button" class="btn btn-ghost" data-jump="2" style="padding:2px 8px;font-size:11px">إعادة</button></div>
+      <div class="replay-item"><span>المشهد 3: تعبير وحساب Ka</span><button type="button" class="btn btn-ghost" data-jump="3" style="padding:2px 8px;font-size:11px">إعادة</button></div>
+      <div class="replay-item"><span>المشهد 4: قاعدة قوية وضعيفة</span><button type="button" class="btn btn-ghost" data-jump="4" style="padding:2px 8px;font-size:11px">إعادة</button></div>
+      <div class="replay-item"><span>المشهد 5: تعبير وحساب Kb</span><button type="button" class="btn btn-ghost" data-jump="5" style="padding:2px 8px;font-size:11px">إعادة</button></div>
+    </div>
+  `;
+
+  $('modalBody').querySelectorAll('button[data-jump]').forEach(btn => {
+    btn.onclick = () => {
+      const sc = Number(btn.dataset.jump);
+      closeResultModal();
+      setupScene(sc);
+    };
+  });
+
+  const footer = $('modalFooter');
+  footer.innerHTML = '';
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'btn btn-primary';
+  closeBtn.textContent = 'إغلاق';
+  closeBtn.onclick = closeResultModal;
+  footer.appendChild(closeBtn);
+
+  $('modalBackdrop').classList.add('show');
+}
+
+$('showSummaryBtn').onclick = () => showFinalSummaryModal();
+
+// ---------- 14. السحب والإفلات ثلاثي الأبعاد للعبوات ----------
+const canvas = renderer.domElement;
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const dragPlane = new THREE.Plane();
+let activeDrag = null;
+
+function updateRay(e) {
+  const rect = canvas.getBoundingClientRect();
+  ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  ray.setFromCamera(ndc, camera);
+}
+
+function intersectDragPlane() {
+  const pt = new THREE.Vector3();
+  return ray.ray.intersectPlane(dragPlane, pt) ? pt : null;
+}
+
+function pickBottle() {
+  const hits = ray.intersectObjects(bottleMeshes, true);
+  for (const h of hits) {
+    if (h.object.userData.grab === 'bottle') {
+      return h.object.userData.bottleRoot;
+    }
+  }
+  return null;
+}
+
+stage.addEventListener('pointerdown', e => {
+  if (e.button !== undefined && e.button !== 0) return;
+  updateRay(e);
+  const bottle = pickBottle();
+  if (!bottle) return;
+
+  const camDir = new THREE.Vector3();
+  camera.getWorldDirection(camDir);
+  dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), bottle.position.clone());
+  const hitPt = intersectDragPlane();
+  if (!hitPt) return;
+
+  activeDrag = {
+    bottle,
+    offset: bottle.position.clone().sub(hitPt),
+    startX: e.clientX,
+    startY: e.clientY,
+    moved: false
+  };
+
+  bottle.userData.ret = 0;
+  if (bottle.userData.topBadge) bottle.userData.topBadge.visible = false;
+  if (isMobileView()) setSheetCollapsed(true);
+
+  controls.enabled = false;
+  canvas.style.cursor = 'grabbing';
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+
+window.addEventListener('pointermove', e => {
+  updateRay(e);
+  if (!activeDrag) {
+    const hoverBottle = pickBottle();
+    canvas.style.cursor = hoverBottle ? 'grab' : '';
+    return;
+  }
+
+  const distPx = Math.hypot(e.clientX - activeDrag.startX, e.clientY - activeDrag.startY);
+  if (distPx > 6) activeDrag.moved = true;
+
+  const pt = intersectDragPlane();
+  if (!pt) return;
+
+  const nextPos = pt.add(activeDrag.offset);
+  nextPos.y = Math.max(0.22, nextPos.y);
+  activeDrag.bottle.position.copy(nextPos);
+  activeDrag.bottle.rotation.z = 0.22;
+
+  const targetA = ZONE_POS.A.clone().add(new THREE.Vector3(0, 0.75, 0));
+  const targetB = ZONE_POS.B.clone().add(new THREE.Vector3(0, 0.75, 0));
+  const dA = activeDrag.bottle.position.distanceTo(targetA);
+  const dB = zones.B.root.visible ? activeDrag.bottle.position.distanceTo(targetB) : Infinity;
+
+  zones.A.ring.material.color.setHex(dA < 1.45 ? 0x16a34a : 0x0284c7);
+  zones.A.ring.material.opacity = dA < 1.45 ? 0.92 : 0.55;
+  zones.B.ring.material.color.setHex(dB < 1.45 ? 0x16a34a : 0x0284c7);
+  zones.B.ring.material.opacity = dB < 1.45 ? 0.92 : 0.55;
+});
+
+function releaseBottleDrag() {
+  if (!activeDrag) return;
+  const { bottle, moved } = activeDrag;
+  const chemId = bottle.userData.chemId;
+
+  zones.A.ring.material.color.setHex(0x0284c7);
+  zones.A.ring.material.opacity = 0.55;
+  zones.B.ring.material.color.setHex(0x0284c7);
+  zones.B.ring.material.opacity = 0.55;
+
+  const targetA = ZONE_POS.A.clone().add(new THREE.Vector3(0, 0.75, 0));
+  const targetB = ZONE_POS.B.clone().add(new THREE.Vector3(0, 0.75, 0));
+  const dA = bottle.position.distanceTo(targetA);
+  const dB = zones.B.root.visible ? bottle.position.distanceTo(targetB) : Infinity;
+
+  if (!moved) {
+    // دعم النقر السريع على العبوة لوضعها مباشرة في الكأس المتاح (مفيد جدًا للهاتف)
+    const meta = SCENE_META[state.scene];
+    if (meta.mode === 'calc') {
+      assignBottleToZone(chemId, 'A');
+    } else if (!state.zoneA) {
+      assignBottleToZone(chemId, 'A');
+    } else if (!state.zoneB && state.zoneA !== chemId) {
+      assignBottleToZone(chemId, 'B');
+    } else {
+      assignBottleToZone(chemId, 'A');
+    }
+  } else if (dA < 1.55 && dA <= dB) {
+    assignBottleToZone(chemId, 'A');
+  } else if (dB < 1.55) {
+    assignBottleToZone(chemId, 'B');
+  } else if (isMobileView()) {
+    setSheetCollapsed(false);
+  }
+
+  bottle.rotation.set(0, 0, 0);
+  bottle.userData.ret = 1;
+  activeDrag = null;
+  controls.enabled = true;
+  canvas.style.cursor = '';
+}
+
+window.addEventListener('pointerup', releaseBottleDrag);
+window.addEventListener('pointercancel', releaseBottleDrag);
+
+// ---------- 15. التجاوب مع أبعاد الشاشة وحلقة التحريك المستمرة ----------
+let lastAspectRatio = null;
+function handleResize() {
+  const w = stage.clientWidth;
+  const h = stage.clientHeight;
+  if (!w || !h) return;
+
+  renderer.setSize(w, h, false);
+  const asp = w / h;
+  camera.aspect = asp;
+  camera.fov = asp < 0.85 ? 54 : asp < 1.2 ? 47 : 40;
+  camera.updateProjectionMatrix();
+
+  const halfSpan = asp < 0.85 ? 4.45 : 5.1;
+  const horizHalfFov = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * asp);
+  const fitDist = Math.max(8.6, halfSpan / Math.tan(horizHalfFov));
+  controls.maxDistance = Math.max(15, fitDist * 1.45);
+
+  if (lastAspectRatio === null || Math.abs(lastAspectRatio - asp) > 0.06) {
+    controls.target.set(0, asp < 0.85 ? 1.15 : 1.32, -0.1);
+    const dir = new THREE.Vector3(0, 0.36, 0.93).normalize();
+    camera.position.copy(controls.target).addScaledVector(dir, fitDist);
+    lastAspectRatio = asp;
+  }
+}
+new ResizeObserver(handleResize).observe(stage);
+handleResize();
+
+function animateStep(dt, elapsed) {
+  const meta = SCENE_META[state.scene];
+  const probeActive = meta.mode === 'compare'
+    ? state.measured
+    : Boolean(state.completed[state.scene]);
+
+  // تحريك مجسات قياس الرقم الهيدروجيني Infitek PH-210 وتحديث الأسلاك
+  for (const key of ['A', 'B']) {
+    const z = zones[key];
+    if (!z.root.visible) continue;
+
+    const hasChem = key === 'A' ? Boolean(state.zoneA) : Boolean(state.zoneB);
+    const immerse = probeActive && hasChem;
+    const targetP = immerse ? z.infitek.dockPos : z.infitek.homePos;
+    const targetQ = immerse ? z.infitek.dockQuat : z.infitek.homeQuat;
+    const k = Math.min(1, dt * 8);
+
+    z.infitek.probeGroup.position.lerp(targetP, k);
+    z.infitek.probeGroup.quaternion.slerp(targetQ, k);
+    z.infitek.updateCable();
+
+    // تكبير حجرة الجزيئات عند تفعيل العدسة
+    const targetScale = state.magnified ? 1.15 : 0.78;
+    z.molChamber.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), k);
+
+    // حركة الجزيئات والأيونات داخل الكأس
+    for (const item of z.mols) {
+      item.mesh.position.y = item.base.y + Math.sin(elapsed * 2.1 + item.phase) * 0.024;
+      item.mesh.rotation.z = Math.sin(elapsed * 1.4 + item.phase) * 0.12;
+    }
+  }
+
+  // إعادة العبوات إلى مواضعها على الرفّ العلوي بسلاسة
+  for (const b of bottleMeshes) {
+    if (b.userData.ret > 0) {
+      b.position.lerp(b.userData.home, Math.min(1, dt * 11));
+      if (b.position.distanceTo(b.userData.home) < 0.015) {
+        b.position.copy(b.userData.home);
+        b.userData.ret = 0;
+        if (b.userData.topBadge) b.userData.topBadge.visible = true;
+      }
+    }
+  }
+}
+
+const clock = new THREE.Clock();
+let totalTime = 0;
+function gameLoop() {
+  const dt = Math.min(0.033, clock.getDelta());
+  totalTime += dt;
+  animateStep(dt, totalTime);
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(gameLoop);
+}
+
+setupScene(1);
+if (document.readyState === 'complete') {
+  gameLoop();
+} else {
+  window.addEventListener('load', gameLoop);
+}
+</script>
+</body>
+</html>
